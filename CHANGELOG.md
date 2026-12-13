@@ -1,5 +1,11 @@
 # Mudanças
 
+## 0.5.4
+
+- Instalação por um pedido pronto: a demonstração pública ganhou o botão "Copiar pedido de instalação", e o mesmo texto fica em `dist/PEDIDO.txt`. O pedido fixa a versão e o SHA-256 do app.
+- A skill passa a ser opcional e publica o app com o título que o arquivo traz ("Emissor NFS-e aberto").
+- O motor não mudou em relação à 0.5.3, além do número da versão.
+
 ## 0.5.3
 
 Primeira versão publicada.

@@ -1,4 +1,5 @@
 // Monta dist/index.html: a página + os arquivos do motor embutidos (a página os grava no computador ao instalar).
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -64,8 +65,33 @@ const seguro = (texto) => texto.replace(/</g, '\\u003c');
 const json = seguro(JSON.stringify({ versao, arquivos: VITRINE ? {} : arquivos }));
 const demo = PUBLICA ? seguro(readFileSync(resolve(import.meta.dirname, 'demo.json'), 'utf8')) : 'null';
 let pagina = readFileSync(resolve(import.meta.dirname, 'pagina.html'), 'utf8');
-for (const m of ['__MOTOR_JSON__', '__DEMO_JSON__', '__EDICAO__', '__PASTA_PADRAO__', '__REPO_URL__']) if (!pagina.includes(m)) throw new Error(`marcador ausente: ${m}`);
+for (const m of ['__MOTOR_JSON__', '__DEMO_JSON__', '__EDICAO__', '__PASTA_PADRAO__', '__REPO_URL__', '__PEDIDO_JSON__']) if (!pagina.includes(m)) throw new Error(`marcador ausente: ${m}`);
+// Pedido de instalação mostrado na demonstração: aponta para o app completo desta versão e fixa o SHA-256 dele.
+// Por isso a vitrine é montada depois do app completo.
+let pedido = '';
+if (VITRINE) {
+  const app = resolve(import.meta.dirname, process.env.NFSE_APP_PRONTO ?? '../dist/emissor-nfse.html');
+  if (!existsSync(app)) throw new Error('monte o app completo antes da vitrine: falta dist/emissor-nfse.html');
+  const conteudo = readFileSync(app);
+  if (!conteudo.includes(`"versao":"${versao}"`)) throw new Error('dist/emissor-nfse.html é de outra versão: monte o app completo de novo');
+  const sha = createHash('sha256').update(conteudo).digest('hex');
+  pedido = [
+    `Instale para mim o app "${NOME}", versão v${versao}. Ele é de código aberto: ${REPO_URL}`,
+    '',
+    `1. Baixe este arquivo, sem alterar nada: ${REPO_URL.replace('https://github.com/', 'https://raw.githubusercontent.com/')}/v${versao}/dist/emissor-nfse.html`,
+    `2. Confira o SHA-256 do arquivo baixado. Tem que ser ${sha}. Se for diferente, pare e me avise.`,
+    `3. Publique o arquivo como um artefato HTML meu, a partir do arquivo em disco e sem reescrever o conteúdo, com o título "${NOME}". Declare nele a capacidade "desktop", sem configurações, e deixe o artefato privado.`,
+    '4. Depois me diga para abrir o artefato no app Claude para desktop, escolher "Instalar como app" e conceder o acesso ao computador. Em seguida me acompanhe na configuração, usando como guia o arquivo skill/emissor-nfse/SKILL.md do mesmo repositório, na mesma versão.',
+    '',
+    'Regras: nunca me peça a senha nem o arquivo do certificado na conversa, eu digito a senha só dentro do app. Toda nota passa por prévia e pela minha confirmação antes de ser emitida.',
+    '',
+    'Estou ciente de que o app pede acesso total ao computador para ler o certificado e rodar o motor, e de que o motor baixa dependências pelo npm na primeira execução.',
+  ].join('\n');
+  // O mesmo texto fica em dist/PEDIDO.txt, para quem chega pelo repositório.
+  if (!process.env.NFSE_SAIDA) writeFileSync(resolve(import.meta.dirname, '../dist/PEDIDO.txt'), `${pedido}\n`);
+}
 let saida = pagina
+  .replace('__PEDIDO_JSON__', () => seguro(JSON.stringify(pedido)))
   .replace('__EDICAO__', VITRINE ? 'vitrine' : PUBLICA ? 'publica' : 'pessoal')
   .replace('__REPO_URL__', PESSOAL ? '' : REPO_URL)
   .replace('__PASTA_PADRAO__', PUBLICA ? 'emissor-nfse' : 'nfse-local')

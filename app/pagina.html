@@ -376,11 +376,19 @@
           <h2>Como ter o seu</h2>
           <p style="margin:0 0 10px;max-width:72ch">Esta página é só uma demonstração. O app de verdade roda no seu computador, na sua conta do Claude, e é criado pelo seu próprio Claude a partir do código publicado.</p>
           <ol class="passos">
-            <li>Abra o repositório do projeto: <a id="linkRepo" href="#" target="_blank" rel="noopener noreferrer">repositório</a>.</li>
-            <li>Baixe a skill <span class="mono">emissor-nfse</span> que está lá e adicione ao seu Claude.</li>
-            <li>No app Claude para desktop, peça: <strong>"instale o emissor de NFS-e"</strong>.</li>
-            <li>O Claude baixa a versão publicada, cria o app na sua conta e conduz a configuração: empresa, certificado, leitura das notas e teste na Produção Restrita.</li>
+            <li>Copie o pedido de instalação abaixo.</li>
+            <li>Cole em uma conversa nova com o seu Claude e envie. Ele baixa a versão publicada, confere a integridade do arquivo e cria o app na sua conta.</li>
+            <li>Abra o app criado no Claude para desktop (Windows ou Mac), escolha "Instalar como app" e conceda o acesso ao computador.</li>
+            <li>No app, instale o motor e cadastre a empresa e o certificado. Comece pelo ambiente Simulado.</li>
           </ol>
+          <div style="margin:12px 0 0;max-width:78ch">
+            <label for="pedidoInstalacao">Pedido de instalação<textarea id="pedidoInstalacao" class="mono" readonly rows="9" style="font-size:12.5px"></textarea></label>
+            <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:8px">
+              <button type="button" class="primario" id="btCopiarPedido">Copiar pedido de instalação</button>
+              <span id="avisoPedido" class="suave" role="status"></span>
+            </div>
+          </div>
+          <p class="suave" style="margin:10px 0 0;max-width:72ch">O código é aberto: <a id="linkRepo" href="#" target="_blank" rel="noopener noreferrer">repositório</a>. Lá também está uma skill opcional, para emitir notas pela conversa.</p>
           <p class="suave" style="margin:10px 0 0;max-width:72ch">O app instalado pede acesso total ao computador para ler o certificado e rodar o motor. Leia os termos abaixo e o código antes de instalar.</p>
         </section>
         <section class="cartao" id="secSobre" aria-label="Sobre, termos e privacidade">
@@ -433,6 +441,7 @@ function h(tag, attrs = {}, ...filhos) {
 const EDICAO = '__EDICAO__';            // 'pessoal', 'publica' (app completo) ou 'vitrine' (só demonstração)
 const REPO_URL = '__REPO_URL__';
 const PASTA_PADRAO = '__PASTA_PADRAO__';
+const PEDIDO = __PEDIDO_JSON__;   // texto do pedido de instalação (só na demonstração pública)
 const DEMO = (() => { try { return JSON.parse($('demo-dados').textContent); } catch { return null; } })();
 let modoDemo = false;    // fora do app instalado, a edição pública mostra dados fictícios
 let demoNumero = 0;
@@ -464,7 +473,22 @@ async function abrirDemonstracao() {
     botao);
   $('secComo').hidden = EDICAO !== 'vitrine';
   if (REPO_URL) { $('linkRepo').href = REPO_URL; $('linkRepo').textContent = REPO_URL.replace('https://', ''); }
+  $('pedidoInstalacao').value = PEDIDO;
+  $('btCopiarPedido').onclick = copiarPedido;
   await abrirApp();
+}
+
+async function copiarPedido() {
+  const campo = $('pedidoInstalacao');
+  let copiou = false;
+  try { await navigator.clipboard.writeText(campo.value); copiou = true; } catch { /* tenta o caminho antigo */ }
+  if (!copiou) {
+    campo.focus(); campo.select();
+    try { copiou = document.execCommand('copy'); } catch { copiou = false; }
+  }
+  $('avisoPedido').textContent = copiou
+    ? 'Copiado. Agora cole em uma conversa nova com o Claude.'
+    : 'Não deu para copiar sozinho: o texto está selecionado, use Ctrl+C (ou Cmd+C).';
 }
 
 async function telaFora() {

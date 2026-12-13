@@ -1,6 +1,6 @@
 {
   "name": "nfse-local",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "description": "Motor local do Emissor NFS-e aberto: emite NFS-e no padrão nacional (API Sefin Nacional) com certificado A1",
   "private": true,
   "type": "module",

@@ -16,10 +16,10 @@ Versão fixada nesta skill:
 | Item | Valor |
 | --- | --- |
 | Repositório | https://github.com/VCalazans/emissor-nfse |
-| Versão | v0.5.3 |
+| Versão | v0.5.4 |
 | Arquivo do app | `dist/emissor-nfse.html` |
-| SHA-256 do arquivo | `5b86c8c58f3f26790a6052cf67e4e7cf3d47dcda83395784e437957e248806a0` |
-| Endereço direto | https://raw.githubusercontent.com/VCalazans/emissor-nfse/v0.5.3/dist/emissor-nfse.html |
+| SHA-256 do arquivo | `ada134f95eb1e91a3528833bdcd49bab532af7c5bef759a281f5fc7710127041` |
+| Endereço direto | https://raw.githubusercontent.com/VCalazans/emissor-nfse/v0.5.4/dist/emissor-nfse.html |
 
 Não é um produto oficial da Receita Federal nem da Anthropic. Os termos estão em `TERMOS.md`, no repositório.
 
@@ -67,7 +67,7 @@ Se o download for recusado pela rede do ambiente, peça ao usuário para baixar 
 
 ### 3. Criar o app na conta do usuário
 
-1. Publique o arquivo como um artefato HTML novo, a partir do arquivo em disco, sem reescrever o conteúdo. Título: `Emissor NFS-e`.
+1. Publique o arquivo como um artefato HTML novo, a partir do arquivo em disco, sem reescrever o conteúdo. Título: `Emissor NFS-e aberto`, o mesmo que o arquivo traz.
 2. Declare no artefato a capacidade `desktop`, sem configurações. A página já traz a permissão de acesso total declarada no próprio HTML.
 3. Não mude o compartilhamento: o artefato fica privado. Um app com acesso total ao computador não pode ser compartilhado publicamente.
 

@@ -16,7 +16,7 @@ O certificado, a senha e as notas ficam só no seu computador. O app fala apenas
 
 ## Estado desta versão
 
-Versão 0.5.3, inicial. Foi testada com um ambiente simulado e com uma ponte que imita o app de desktop: instalação do zero, emissão simulada, leitura com falhas de conexão e empresa em branco.
+Versão 0.5.4. Foi testada com um ambiente simulado e com uma ponte que imita o app de desktop: instalação do zero, emissão simulada, leitura com falhas de conexão e empresa em branco.
 
 Ainda falta validação ampla contra a Receita. Antes de emitir nota real, cada pessoa deve emitir uma nota na Produção Restrita, que não tem valor fiscal. A Produção vem bloqueada por isso.
 
@@ -29,13 +29,32 @@ Você precisa de:
 - certificado A1 da empresa (.pfx ou .p12) e a senha;
 - CNPJ em município que emite pelo Emissor Nacional.
 
-### Pela skill (recomendado)
+### Pelo pedido de instalação (recomendado)
 
-1. Baixe `dist/emissor-nfse.skill` e adicione ao seu Claude.
-2. No app Claude para desktop, peça: **"instale o emissor de NFS-e"**.
-3. O Claude baixa a versão fixada, confere a integridade do arquivo, cria o app na sua conta e conduz a configuração.
+1. Copie o pedido abaixo (ele também está em `dist/PEDIDO.txt` e na demonstração pública do app).
+2. Cole em uma conversa nova com o seu Claude e envie.
+3. O Claude baixa a versão fixada, confere a integridade do arquivo e cria o app na sua conta.
+4. Abra o app criado no Claude para desktop, escolha "Instalar como app" e conceda o acesso ao computador.
+5. No app, instale o motor e cadastre a empresa e o certificado. Comece pelo ambiente Simulado.
+
+```text
+Instale para mim o app "Emissor NFS-e aberto", versão v0.5.4. Ele é de código aberto: https://github.com/VCalazans/emissor-nfse
+
+1. Baixe este arquivo, sem alterar nada: https://raw.githubusercontent.com/VCalazans/emissor-nfse/v0.5.4/dist/emissor-nfse.html
+2. Confira o SHA-256 do arquivo baixado. Tem que ser ada134f95eb1e91a3528833bdcd49bab532af7c5bef759a281f5fc7710127041. Se for diferente, pare e me avise.
+3. Publique o arquivo como um artefato HTML meu, a partir do arquivo em disco e sem reescrever o conteúdo, com o título "Emissor NFS-e aberto". Declare nele a capacidade "desktop", sem configurações, e deixe o artefato privado.
+4. Depois me diga para abrir o artefato no app Claude para desktop, escolher "Instalar como app" e conceder o acesso ao computador. Em seguida me acompanhe na configuração, usando como guia o arquivo skill/emissor-nfse/SKILL.md do mesmo repositório, na mesma versão.
+
+Regras: nunca me peça a senha nem o arquivo do certificado na conversa, eu digito a senha só dentro do app. Toda nota passa por prévia e pela minha confirmação antes de ser emitida.
+
+Estou ciente de que o app pede acesso total ao computador para ler o certificado e rodar o motor, e de que o motor baixa dependências pelo npm na primeira execução.
+```
 
 O app pede acesso total ao computador para ler o certificado e rodar o motor. Quem concede é você, no seu Claude.
+
+### Pela skill (opcional)
+
+A skill `dist/emissor-nfse.skill` faz a mesma instalação e ainda orienta o Claude na operação do dia a dia (emitir, copiar, consultar e cancelar notas pela conversa). Adicione-a ao seu Claude e peça: **"instale o emissor de NFS-e"**.
 
 ### Manual
 
@@ -48,7 +67,7 @@ O app pede acesso total ao computador para ler o certificado e rodar o motor. Qu
 Para quem prefere terminal:
 
 ```bash
-git clone --branch v0.5.3 https://github.com/VCalazans/emissor-nfse
+git clone --branch v0.5.4 https://github.com/VCalazans/emissor-nfse
 cd emissor-nfse/motor
 npm ci --omit=dev
 node src/cli.ts status
