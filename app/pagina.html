@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emissor NFS-e local</title>
+<meta name="claude:search" content="Aplicativo de desktop para emitir Nota Fiscal de Serviço eletrônica (NFS-e) no Emissor Nacional pela API da Receita, com o certificado A1 guardado no próprio computador. A pessoa instala o app pelo Claude, configura o certificado, escolhe um modelo de nota, confere a prévia e emite; também abre o XML e o DANFSe e cancela notas. Painel utilitário em português, com a lista das notas mensais que faltam emitir.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<style>
+  /* Plano: ferramenta fiscal sóbria. Uma coluna de cartões, resumo antes do detalhe, cor só para estado e para a ação principal. */
+  :root {
+    --fundo: #f3f5f7; --cartao: #ffffff; --tinta: #18212b; --suave: #586474; --linha: #dbe1e8;
+    --acento: #0a5f86; --sobre-acento: #ffffff; --acento-fundo: #e6f0f5; --acento-forte: #074763; --linha-forte: #c3ccd6;
+    --ok: #17703f; --ok-fundo: #e2f3e9; --alerta: #8f5200; --alerta-fundo: #fcefd8; --perigo: #ad231c; --perigo-fundo: #fbe7e5; --neutro-fundo: #e9edf2;
+    --corpo: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    color-scheme: dark; --fundo: #10151b; --cartao: #182029; --tinta: #e4e9ef; --suave: #94a1b1; --linha: #2a3441;
+    --acento: #58b7e0; --sobre-acento: #06212d; --acento-fundo: #14323f; --acento-forte: #9bd6f0; --linha-forte: #3a4656;
+    --ok: #62d199; --ok-fundo: #163425; --alerta: #f0b461; --alerta-fundo: #382a11; --perigo: #ff8e85; --perigo-fundo: #3f1f1c; --neutro-fundo: #222b37; } }
+  :root[data-theme="dark"] {
+    color-scheme: dark; --fundo: #10151b; --cartao: #182029; --tinta: #e4e9ef; --suave: #94a1b1; --linha: #2a3441;
+    --acento: #58b7e0; --sobre-acento: #06212d; --acento-fundo: #14323f; --acento-forte: #9bd6f0; --linha-forte: #3a4656;
+    --ok: #62d199; --ok-fundo: #163425; --alerta: #f0b461; --alerta-fundo: #382a11; --perigo: #ff8e85; --perigo-fundo: #3f1f1c; --neutro-fundo: #222b37; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--fundo); color: var(--tinta); font: 15px/1.45 var(--corpo); }
+  h1, h2, h3 { text-wrap: balance; }
+  input, select, textarea, button { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<style>
+  #producao { text-align: center; font-weight: 600; letter-spacing: .04em; background: var(--perigo); color: #fff; padding: 5px 16px; font-size: 13px; }
+  .cartao { background: var(--cartao); border: 1px solid var(--linha); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+  .cartao h2 { font-size: 15px; font-weight: 600; margin: 0 0 12px; }
+  details.cartao > summary { cursor: pointer; font-weight: 600; }
+  details.cartao[open] > summary { margin-bottom: 14px; }
+  label { display: grid; gap: 4px; font-size: 13px; color: var(--suave); min-width: 0; }
+  input, select, textarea { background: var(--fundo); border: 1px solid var(--linha); border-radius: 7px; padding: 7px 9px; width: 100%; min-width: 0; }
+  textarea { min-height: 62px; resize: vertical; }
+  input[type=checkbox] { width: auto; }
+  :is(input, select, textarea, button, summary, a):focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+  .grade { display: grid; gap: 10px 12px; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .c3 { grid-column: span 3; } .c4 { grid-column: span 4; } .c6 { grid-column: span 6; } .c8 { grid-column: span 8; } .c9 { grid-column: span 9; } .c12 { grid-column: span 12; }
+  @media (max-width: 700px) { .c3, .c4, .c6, .c8, .c9 { grid-column: span 12; } }
+  button { border: 1px solid var(--linha); background: var(--cartao); border-radius: 7px; padding: 7px 13px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--acento); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.primario { background: var(--acento); border-color: var(--acento); color: var(--sobre-acento); font-weight: 600; }
+  button.perigo { border-color: var(--perigo); color: var(--perigo); }
+  button.mini { padding: 3px 9px; font-size: 13px; }
+  .linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .rotulo-linha { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--suave); }
+  .espaco { flex: 1; }
+  .chip { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12.5px; background: var(--neutro-fundo); }
+  .chip.ok { background: var(--ok-fundo); color: var(--ok); } .chip.alerta { background: var(--alerta-fundo); color: var(--alerta); } .chip.perigo { background: var(--perigo-fundo); color: var(--perigo); }
+  .faixa { padding: 9px 13px; border-radius: 8px; font-size: 14px; overflow-wrap: anywhere; }
+  .faixa.alerta { background: var(--alerta-fundo); color: var(--alerta); } .faixa.perigo { background: var(--perigo-fundo); color: var(--perigo); } .faixa.ok { background: var(--ok-fundo); color: var(--ok); }
+  .suave { color: var(--suave); font-size: 13px; }
+  .mono { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+  .rolagem { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+  th { font-size: 12.5px; color: var(--suave); font-weight: 500; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0; }
+  dt { color: var(--suave); font-size: 13px; } dd { margin: 0; overflow-wrap: anywhere; }
+  pre { background: var(--fundo); border: 1px solid var(--linha); border-radius: 7px; padding: 10px; overflow: auto; max-height: 300px; font: 12.5px/1.5 var(--mono); margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  dialog { border: 1px solid var(--linha); border-radius: 12px; background: var(--cartao); color: var(--tinta); padding: 20px; max-width: 480px; width: calc(100% - 32px); }
+  dialog::backdrop { background: rgba(0, 0, 0, .45); }
+  dialog h3 { margin: 0 0 10px; font-size: 16px; font-weight: 600; }
+  #dlgArq { max-width: 640px; }
+  .lista-arq { border: 1px solid var(--linha); border-radius: 8px; max-height: 300px; overflow: auto; margin-top: 8px; }
+  .lista-arq button { display: flex; gap: 8px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--linha); border-radius: 0; background: none; padding: 7px 10px; overflow-wrap: anywhere; }
+  .lista-arq button:last-child { border-bottom: 0; }
+  .lista-arq button:hover { background: var(--neutro-fundo); }
+  .lista-arq .tipo { color: var(--suave); font: 12px var(--mono); min-width: 44px; padding-top: 2px; }
+  .passos { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 62ch; }
+  .entrada { max-width: 680px; margin: 0 auto; padding: 40px 20px; display: grid; gap: 16px; }
+  .entrada h1 { font-size: 24px; font-weight: 600; margin: 0; }
+  .entrada p { margin: 0; max-width: 62ch; }
+  /* Layout do app: menu lateral que empilha no celular, conteúdo em uma coluna de cartões */
+  a { color: var(--acento); }
+  .app { display: flex; flex-wrap: wrap; min-height: 100vh; }
+  .menu { flex: 1 1 210px; max-width: 100%; background: var(--cartao); border-right: 1px solid var(--linha); padding: 22px 14px; display: flex; flex-direction: column; gap: 4px; }
+  .menu .marca { font-weight: 600; font-size: 16px; padding: 0 10px 16px; }
+  .menu > a { padding: 10px; border-radius: 8px; color: var(--tinta); text-decoration: none; }
+  .menu > a:hover { background: var(--neutro-fundo); }
+  .menu > a[aria-current="page"] { background: var(--acento-fundo); color: var(--acento-forte); font-weight: 600; }
+  .rodape-menu { margin-top: 20px; padding: 14px 10px 0; border-top: 1px solid var(--linha); display: grid; gap: 8px; font-size: 13px; color: var(--suave); }
+  .conteudo { flex: 999 1 560px; min-width: 0; padding: 28px 36px 64px; display: flex; flex-direction: column; gap: 20px; }
+  .vista { display: flex; flex-direction: column; gap: 20px; }
+  .conteudo h1 { font-size: 26px; font-weight: 600; margin: 0; }
+  .ponto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--suave); }
+  .ponto.ok { background: var(--ok); } .ponto.alerta { background: var(--alerta); } .ponto.perigo { background: var(--perigo); }
+  button.grande { font-size: 16px; padding: 13px 26px; border-radius: 9px; }
+  button.elo { border: 0; background: none; color: var(--acento); text-decoration: underline; padding: 6px 2px; }
+  .opcoes { display: flex; flex-wrap: wrap; gap: 12px; }
+  .opcao { flex: 1 1 200px; min-width: 0; text-align: left; display: flex; flex-direction: column; gap: 5px; padding: 14px 16px; border-radius: 10px; border-color: var(--linha-forte); }
+  .opcao strong { font-weight: 600; } .opcao span { font-size: 13px; color: var(--suave); }
+  .opcao .valor { font: 500 15px var(--mono); color: var(--tinta); margin-top: auto; }
+  .caixa { background: var(--fundo); border-radius: 10px; padding: 14px 16px; display: flex; flex-wrap: wrap; gap: 8px 26px; }
+  .caixa div { display: flex; flex-direction: column; min-width: 0; } .caixa small { font-size: 12.5px; color: var(--suave); }
+  .passos-emissao { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 28px; }
+  .passos-emissao li { display: flex; gap: 10px; align-items: center; color: var(--suave); }
+  .passos-emissao .bola { display: inline-flex; width: 28px; height: 28px; border-radius: 50%; align-items: center; justify-content: center; font: 600 14px var(--mono); background: var(--neutro-fundo); color: var(--tinta); }
+  .passos-emissao li.atual { color: var(--tinta); font-weight: 600; } .passos-emissao li.atual .bola { background: var(--acento); color: var(--sobre-acento); }
+  .passos-emissao li.pronto .bola { background: var(--ok-fundo); color: var(--ok); }
+  .numeros { display: flex; flex-wrap: wrap; gap: 14px; }
+  .numero { flex: 1 1 230px; min-width: 0; background: var(--cartao); border: 1px solid var(--linha); border-radius: 12px; padding: 16px 20px; display: grid; gap: 5px; }
+  .numero .grande { font: 500 25px var(--mono); }
+  .lista { list-style: none; margin: 0; padding: 0; }
+  .lista li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--linha); }
+  .lista li:last-child { border-bottom: 0; }
+  .lista li > span:first-child { display: flex; flex-direction: column; min-width: 0; } .lista strong { font-weight: 500; }
+  .barra { height: 12px; background: var(--neutro-fundo); border-radius: 99px; overflow: hidden; } .barra > div { height: 100%; background: var(--acento); }
+  .meses { display: grid; gap: 8px; } .meses .mes { display: grid; grid-template-columns: 70px minmax(0, 1fr) 130px; gap: 10px; align-items: center; font-size: 14px; }
+  .meses .mes span:last-child { text-align: right; font-family: var(--mono); }
+</style>
+
+<!-- Tela de entrada: fora do app instalado, sem permissão, ou motor por instalar -->
+<div id="telaEntrada" class="entrada">
+  <h1>Emissor NFS-e local</h1>
+  <p>Emite notas de serviço direto na Receita, pelo Emissor Nacional, com o certificado A1 que fica neste computador. A tela roda dentro do Claude; o envio é feito por um pequeno programa instalado na sua máquina.</p>
+  <div id="entradaCorpo" class="cartao">
+    <p class="suave" id="entradaMsg">Abrindo…</p>
+  </div>
+  <ol class="passos suave">
+    <li>Instale esta página como app pelo Claude desktop.</li>
+    <li>Permita que o app leia arquivos e rode comandos: é assim que ele usa o certificado.</li>
+    <li>Deixe o app instalar o motor numa pasta sua. Precisa de Node.js com npm; se o seu for anterior ao 22.19, o app baixa um Node 22 só para ele, sem mexer no do sistema.</li>
+    <li>Informe o certificado, teste na Produção Restrita e só então libere a Produção.</li>
+  </ol>
+</div>
+
+<!-- App -->
+<div id="telaApp" hidden>
+  <div id="demo" class="faixa alerta linha" style="margin:0;border-radius:0;justify-content:space-between;gap:12px" hidden></div>
+  <div id="producao" hidden>PRODUÇÃO: AS NOTAS EMITIDAS AQUI SÃO REAIS</div>
+  <div class="app">
+    <nav aria-label="Seções" class="menu">
+      <div class="marca">Emissor NFS-e</div>
+      <a href="#inicio" data-vista="inicio">Início</a>
+      <a href="#emitir" data-vista="emitir">Emitir nota</a>
+      <a href="#notas" data-vista="notas">Notas e clientes</a>
+      <a href="#rotina" data-vista="rotina">Rotina contábil</a>
+      <a href="#ajustes" data-vista="ajustes">Ajustes</a>
+      <div class="rodape-menu">
+        <label for="ambiente">Ambiente<select id="ambiente"></select></label>
+        <div id="statusCert"></div>
+        <div id="statusLayout"></div>
+        <div id="ocupado" role="status"></div>
+      </div>
+    </nav>
+
+    <main class="conteudo">
+      <div id="avisos" style="display:grid;gap:8px"></div>
+
+      <!-- Início -->
+      <div class="vista" id="vista-inicio">
+        <div class="linha" style="justify-content:space-between;align-items:baseline">
+          <h1>O que você quer fazer?</h1>
+          <span class="suave" id="empresaLinha"></span>
+        </div>
+        <section class="cartao" aria-label="Emitir nota">
+          <div class="linha" style="justify-content:space-between;gap:16px">
+            <div style="max-width:560px">
+              <h2 style="font-size:20px;margin-bottom:4px">Emitir uma nota</h2>
+              <p class="suave" style="margin:0;font-size:15px">Três passos: para quem, o quê e quanto, conferir e emitir. Nada vai para a Receita antes da conferência.</p>
+            </div>
+            <button class="primario grande" data-ir="emitir">Emitir nota</button>
+          </div>
+          <div class="opcoes" style="margin-top:18px">
+            <button class="opcao" data-ir="emitir"><strong>Repetir para um cliente</strong><span>Usa tomador, serviço e valor da última nota dele.</span></button>
+            <button class="opcao" data-ir="notas"><strong>Copiar uma nota emitida</strong><span>Escolha a nota e mude só o que for diferente.</span></button>
+            <button class="opcao" id="notaEmBrancoInicio"><strong>Nota em branco</strong><span>Para um tomador novo.</span></button>
+          </div>
+        </section>
+        <section class="cartao" id="secPendencias" aria-label="Falta emitir">
+          <div class="linha" style="margin-bottom:12px"><h2 style="margin:0" id="tituloPendencias">Falta emitir neste mês</h2><span id="chipPendencias" class="chip alerta"></span></div>
+          <div id="pendencias" style="display:grid;gap:8px"></div>
+        </section>
+        <section class="cartao" aria-label="Últimas notas">
+          <div class="linha" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Últimas notas</h2><a href="#notas" data-vista="notas">Ver todas</a></div>
+          <div id="ultimasInicio"></div>
+        </section>
+      </div>
+
+      <!-- Emitir -->
+      <div class="vista" id="vista-emitir" hidden>
+        <h1>Emitir nota</h1>
+        <ol id="passos" class="passos-emissao" aria-label="Passos"></ol>
+
+        <section class="cartao" id="passo1" aria-label="Para quem">
+          <h2 style="font-size:19px;margin-bottom:4px">Para quem é a nota?</h2>
+          <p class="suave" style="margin:0 0 16px;font-size:15px">Escolha um cliente e o app preenche tomador, serviço e descrição com o que você já emitiu para ele.</p>
+          <div id="cartoesClientes" class="opcoes"></div>
+          <div class="linha" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--linha)">
+            <label for="numCopia" class="rotulo-linha">Ou copie a nota nº</label>
+            <input id="numCopia" inputmode="numeric" style="width:90px" placeholder="nº">
+            <button id="copiarNumero">Copiar esta nota</button>
+            <span class="espaco"></span>
+            <button class="elo" id="notaEmBranco">Começar em branco, com tomador novo</button>
+          </div>
+        </section>
+
+        <section class="cartao" id="passo2" hidden aria-label="O quê e quanto">
+          <h2 style="font-size:19px;margin-bottom:4px">O quê e quanto?</h2>
+          <p class="suave" style="margin:0 0 16px;font-size:15px" id="origemLinha"></p>
+          <div id="resumoTomador" class="caixa"></div>
+          <div class="linha" style="margin:8px 0 14px"><button class="elo" id="alternarTomador" aria-expanded="false">Alterar tomador e serviço</button></div>
+          <form id="formNota" class="grade" autocomplete="off">
+            <div class="c12 grade" id="camposTomador" hidden>
+              <label class="c4" for="nDocumento">CNPJ ou CPF do tomador<input id="nDocumento" name="documento" inputmode="numeric"></label>
+              <label class="c8" for="nNome">Nome ou razão social<input id="nNome" name="nome"></label>
+              <label class="c4" for="nTrib">Cód. tributação nacional<input id="nTrib" name="cTribNac" placeholder="010101" inputmode="numeric"></label>
+              <label class="c4" for="nNbs">NBS<input id="nNbs" name="cNBS" placeholder="115021000" inputmode="numeric"></label>
+              <label class="c4" for="nEmail">E-mail do tomador<input id="nEmail" name="email" type="email"></label>
+              <label class="c3" for="nCep">CEP<input id="nCep" name="cep" inputmode="numeric"></label>
+              <label class="c3" for="nMun">Município (IBGE)<input id="nMun" name="codMunicipio" inputmode="numeric"></label>
+              <label class="c6" for="nLog">Logradouro<input id="nLog" name="logradouro"></label>
+              <label class="c3" for="nNum">Número<input id="nNum" name="numero"></label>
+              <label class="c3" for="nBairro">Bairro<input id="nBairro" name="bairro"></label>
+            </div>
+            <label class="c6" for="nValor">Valor do serviço (R$)<input id="nValor" name="valor" required placeholder="0,00" inputmode="decimal" class="mono" style="font-size:17px;padding:10px 12px"></label>
+            <label class="c6" for="nCompet">Competência<input id="nCompet" name="competencia" type="date" required style="font-size:16px;padding:10px 12px"></label>
+            <label class="c12" for="nDesc">Descrição do serviço (aceita {competencia}, {mes} e {ano})<textarea id="nDesc" name="descricao" required rows="3"></textarea></label>
+            <div class="c12 linha">
+              <label class="rotulo-linha" for="salvarComoModelo"><input id="salvarComoModelo" type="checkbox"> Guardar como modelo mensal deste cliente</label>
+            </div>
+            <div class="c12 linha" style="justify-content:space-between">
+              <button type="button" id="voltar1">Voltar</button>
+              <button type="submit" class="primario">Conferir a nota</button>
+            </div>
+          </form>
+          <div id="erroPasso2" style="margin-top:12px"></div>
+        </section>
+
+        <section class="cartao" id="passo3" hidden aria-label="Conferir e emitir"><div id="conferencia"></div></section>
+        <section class="cartao" id="passo4" hidden aria-label="Resultado"><div id="resultado"></div></section>
+      </div>
+
+      <!-- Notas e clientes -->
+      <div class="vista" id="vista-notas" hidden>
+        <div class="linha" style="justify-content:space-between">
+          <h1>Notas e clientes</h1>
+          <div class="linha"><span id="histResumo" class="suave"></span><button id="sincronizar">Ler notas da Receita</button></div>
+        </div>
+        <section class="cartao" aria-label="Clientes">
+          <h2 style="margin-bottom:2px">Clientes</h2>
+          <p class="suave" style="margin:0 0 12px">O app aprende com as notas: quem é recorrente, o valor habitual e se falta a nota do mês.</p>
+          <div id="histCorpo"></div>
+        </section>
+        <section class="cartao" aria-label="Notas emitidas">
+          <div class="linha" style="justify-content:space-between;margin-bottom:10px">
+            <h2 style="margin:0">Notas emitidas</h2>
+            <div class="linha"><label for="buscaNotas" class="rotulo-linha">Procurar</label><input id="buscaNotas" type="search" placeholder="cliente, número ou descrição" style="width:250px;max-width:100%"></div>
+          </div>
+          <div id="tabelaHistorico"></div>
+        </section>
+        <section class="cartao" id="secNotasApp" aria-label="Emitidas por este app">
+          <div class="linha" style="justify-content:space-between;margin-bottom:10px">
+            <h2 style="margin:0">Emitidas por este app neste ambiente</h2>
+            <button id="reenviar" class="mini" hidden>Reenviar pendentes</button>
+          </div>
+          <div id="notasApp"></div>
+        </section>
+        <section class="cartao" aria-label="Modelos salvos">
+          <h2>Modelos salvos</h2>
+          <div id="modelosLista"></div>
+        </section>
+      </div>
+
+      <!-- Rotina contábil -->
+      <div class="vista" id="vista-rotina" hidden>
+        <div>
+          <h1 id="rotinaTitulo">Fechamento do mês</h1>
+          <p class="suave" style="margin:4px 0 0;max-width:72ch;font-size:15px">Calculado das notas lidas da Receita. São estimativas para conferir com a contabilidade: o valor oficial do DAS é o do PGDAS-D.</p>
+        </div>
+        <div id="rotinaAviso"></div>
+        <div id="rotinaNumeros" class="numeros"></div>
+        <div class="linha" style="align-items:flex-start;gap:16px">
+          <section class="cartao" style="flex:3 1 400px" aria-label="Para fechar o mês"><h2>Para fechar o mês</h2><ul id="rotinaChecklist" class="lista"></ul></section>
+          <section class="cartao" style="flex:2 1 280px" aria-label="Prazos"><h2>Prazos</h2><ul id="rotinaPrazos" class="lista"></ul></section>
+        </div>
+        <section class="cartao" aria-label="Últimos meses"><h2>Faturado nos últimos meses</h2><div id="rotinaMeses"></div></section>
+        <section class="cartao" aria-label="Projeção">
+          <h2>Projeção</h2>
+          <div id="rotinaProjecao"></div>
+          <form id="formRotina" class="grade" autocomplete="off" style="margin-top:14px">
+            <label class="c4" for="rMeta">Meta de faturamento mensal (R$)<input id="rMeta" name="metaMensal" inputmode="decimal" placeholder="ex.: 50000"></label>
+            <label class="c4" for="rRbt">RBT12 informado (R$), se as notas não cobrem 12 meses<input id="rRbt" name="rbt12Manual" inputmode="decimal" placeholder="em branco usa as notas"></label>
+            <div class="c4 linha" style="align-self:end"><button>Salvar</button><span id="rotinaMsg" class="suave"></span></div>
+          </form>
+        </section>
+        <section class="cartao" aria-label="Ainda não disponível">
+          <h2>Ainda não disponível</h2>
+          <ul class="lista">
+            <li><span><strong>Conciliação com o extrato</strong><span class="suave">Casar cada nota com o recebimento no banco.</span></span><span class="chip">em estudo</span></li>
+            <li><span><strong>Notas recebidas de fornecedores</strong><span class="suave">Lançar como despesa o que a Receita devolve como tomador.</span></span><span class="chip">em estudo</span></li>
+            <li><span><strong>Pacote do mês para a contadora</strong><span class="suave">XML das notas e resumo do fechamento.</span></span><span class="chip">em estudo</span></li>
+            <li><span><strong>Boleto junto com a nota</strong><span class="suave">Gerar a cobrança e enviar nota e boleto ao cliente.</span></span><span class="chip">em estudo</span></li>
+          </ul>
+        </section>
+      </div>
+
+      <!-- Ajustes -->
+      <div class="vista" id="vista-ajustes" hidden>
+        <h1>Ajustes</h1>
+        <section class="cartao" id="secCert" aria-label="Certificado e produção">
+          <h2>Certificado e produção</h2>
+          <form id="formConfig" class="grade" autocomplete="off">
+            <div class="c9" style="display:grid;gap:4px;min-width:0">
+              <label for="cPfx">Certificado A1 (.pfx ou .p12) neste computador</label>
+              <div class="linha" style="flex-wrap:nowrap">
+                <input id="cPfx" name="pfxPath" placeholder="nenhum arquivo escolhido" class="mono" style="flex:1">
+                <button type="button" id="escolherPfx" style="white-space:nowrap">Escolher arquivo…</button>
+              </div>
+            </div>
+            <label class="c3" for="cSenha">Senha do certificado<input id="cSenha" name="pfxSenha" type="password" autocomplete="off" placeholder="em branco mantém a atual"></label>
+            <label class="c6 rotulo-linha" for="cProd" style="align-self:end"><input id="cProd" name="permitirProducao" type="checkbox"> Liberar Produção (notas reais)</label>
+            <label class="c6" for="cLayout">Leiaute em Produção
+              <select id="cLayout" name="layoutProducao">
+                <option value="nt009">1.02 (NT 009): o mesmo da Produção Restrita</option>
+                <option value="nt004">1.01 (NT 004): endpoint antigo, em transição</option>
+              </select></label>
+            <div class="c12 linha"><button class="primario">Salvar</button><span id="configMsg" class="suave"></span></div>
+            <p class="c12 suave" style="margin:0">O caminho e a senha ficam gravados só neste computador, no arquivo <span class="mono">config-local.json</span> da pasta do motor. A senha não volta para esta tela.</p>
+          </form>
+        </section>
+        <section class="cartao" id="secEmpresa" aria-label="Empresa e regime">
+          <h2>Empresa e regime</h2>
+          <form id="formEmpresa" class="grade" autocomplete="off">
+            <label class="c4" for="eCnpj">CNPJ<input id="eCnpj" name="cnpj" required inputmode="numeric"></label>
+            <label class="c8" for="eRazao">Razão social<input id="eRazao" name="razaoSocial" required></label>
+            <label class="c4" for="eMun">Município (IBGE)<input id="eMun" name="codMunicipio" required inputmode="numeric"></label>
+            <label class="c4" for="eEmail">E-mail<input id="eEmail" name="email" type="email"></label>
+            <label class="c4" for="eSerie">Série da DPS (1 a 49999)<input id="eSerie" name="serie" required inputmode="numeric"></label>
+            <label class="c4" for="eSimples">Simples Nacional
+              <select id="eSimples" name="opSimpNac"><option value="3">ME/EPP (3)</option><option value="2">MEI (2)</option></select></label>
+            <label class="c4" for="eApur">Apuração no Simples
+              <select id="eApur" name="regApTribSN">
+                <option value="1">1 · federais e municipal pelo SN</option>
+                <option value="2">2 · federais pelo SN, ISSQN fora</option>
+                <option value="3">3 · tudo fora do SN</option>
+              </select></label>
+            <label class="c4" for="eEsp">Regime especial (0 = nenhum)<input id="eEsp" name="regEspTrib" inputmode="numeric"></label>
+            <label class="c4" for="ePct">% aproximado de tributos (Simples)<input id="ePct" name="pTotTribSN" inputmode="decimal" placeholder="igual ao das notas do portal"></label>
+            <div class="c12 linha"><button class="primario">Salvar</button><span id="empresaMsg" class="suave"></span></div>
+            <div class="c12 linha suave" id="regimeObservado" hidden></div>
+          </form>
+        </section>
+        <section class="cartao" id="secChat" aria-label="Emitir conversando com o Claude">
+          <h2>Emitir conversando com o Claude</h2>
+          <p class="suave" style="margin:0 0 10px;max-width:72ch">Registre o motor como servidor MCP do Claude desktop e peça no chat: "quais notas mensais faltam este mês?", "emite a nota de dezembro do cliente Alfa", "copia a nota 33 com valor de R$ 16.000". O Claude monta a prévia, mostra para você e só envia depois da sua confirmação.</p>
+          <pre id="mcpTrecho" style="margin:0 0 10px;max-height:none"></pre>
+          <div class="linha" style="margin-bottom:12px"><button id="copiarMcp" class="primario">Copiar o trecho</button><span id="mcpMsg" class="suave" role="status"></span></div>
+          <ol class="passos suave">
+            <li>No Claude desktop, abra Settings, vá à aba Developer e clique em Edit Config. O arquivo é o <span class="mono">claude_desktop_config.json</span>.</li>
+            <li>Cole o trecho dentro de <span class="mono">"mcpServers": { }</span>, separado por vírgula das entradas que já existirem, e salve.</li>
+            <li>Feche o Claude desktop por completo e abra de novo. O servidor aparece como <span class="mono">nfse</span> entre os conectores.</li>
+          </ol>
+        </section>
+        <section class="cartao" aria-label="Motor instalado">
+          <h2>Motor instalado</h2>
+          <dl><dt>Pasta</dt><dd class="mono" id="motorPasta"></dd><dt>Versão</dt><dd id="motorVersao"></dd></dl>
+          <div class="linha" style="margin-top:12px"><button id="abrirPasta">Mostrar a pasta</button><span class="suave">Os dados ficam em <span class="mono">data/</span> dentro dela. Faça backup.</span></div>
+        </section>
+        <section class="cartao" id="secComo" aria-label="Como ter o seu" hidden>
+          <h2>Como ter o seu</h2>
+          <p style="margin:0 0 10px;max-width:72ch">Esta página é só uma demonstração. O app de verdade roda no seu computador, na sua conta do Claude, e é criado pelo seu próprio Claude a partir do código publicado.</p>
+          <ol class="passos">
+            <li>Abra o repositório do projeto: <a id="linkRepo" href="#" target="_blank" rel="noopener noreferrer">repositório</a>.</li>
+            <li>Baixe a skill <span class="mono">emissor-nfse</span> que está lá e adicione ao seu Claude.</li>
+            <li>No app Claude para desktop, peça: <strong>"instale o emissor de NFS-e"</strong>.</li>
+            <li>O Claude baixa a versão publicada, cria o app na sua conta e conduz a configuração: empresa, certificado, leitura das notas e teste na Produção Restrita.</li>
+          </ol>
+          <p class="suave" style="margin:10px 0 0;max-width:72ch">O app instalado pede acesso total ao computador para ler o certificado e rodar o motor. Leia os termos abaixo e o código antes de instalar.</p>
+        </section>
+        <section class="cartao" id="secSobre" aria-label="Sobre, termos e privacidade">
+          <h2>Sobre, termos e privacidade</h2>
+          <dl style="max-width:78ch">
+            <dt>O que é</dt><dd>Um app independente para emitir NFS-e pelo padrão nacional. Não é um produto oficial da Receita Federal, do Emissor Nacional nem da Anthropic, e não tem vínculo com eles.</dd>
+            <dt>Seus dados</dt><dd>O certificado, a senha, as notas e o histórico ficam só na pasta do motor, neste computador. O app fala apenas com os servidores oficiais da NFS-e Nacional (Sefin Nacional e ADN) e, na instalação, com o registro npm para baixar as dependências. Nada é enviado a quem criou o app.</dd>
+            <dt>Senha do certificado</dt><dd>Fica gravada em um arquivo local (<span class="mono">config-local.json</span>), protegida só pela permissão de arquivo do seu usuário. Proteja o acesso ao computador e nunca compartilhe a pasta do motor.</dd>
+            <dt>Responsabilidade</dt><dd>Você é responsável pelas notas que emite: confira cada prévia antes de enviar. Os impostos mostrados são estimativas e não substituem a contabilidade. O app é oferecido como está, sem garantia de funcionamento nem de atualização quando a Receita mudar as regras.</dd>
+            <dt>Cópias</dt><dd>Quem copiar e alterar este app passa a responder pela própria versão.</dd>
+            <dt id="dtContato" hidden>Dúvidas e problemas</dt><dd id="ddContato" hidden>Abra uma issue no repositório do projeto: <a id="linkIssues" href="#" target="_blank" rel="noopener noreferrer"></a>.</dd>
+            <dt>Software de terceiros</dt><dd>open-nfse, Model Context Protocol SDK e zod, todos sob licença MIT.</dd>
+          </dl>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+<dialog id="dlgArq"><div id="dlgArqCorpo"></div></dialog>
+
+<script type="application/json" id="motor">__MOTOR_JSON__</script>
+<script type="application/json" id="demo-dados">__DEMO_JSON__</script>
+<script type="module">
+const MOTOR = JSON.parse(document.getElementById('motor').textContent);
+const $ = (id) => document.getElementById(id);
+const brl = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const dataBr = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const dataHora = (iso) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const pct = (v) => String(v).replace('.', ',') + '%';
+const guardado = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento: segue sem lembrar */ } };
+
+/** Cria elementos sem innerHTML: tudo que vem de dados entra como texto. */
+function h(tag, attrs = {}, ...filhos) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === false || v === null || v === undefined) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (v === true) el.setAttribute(k, '');
+    else el.setAttribute(k, v);
+  }
+  for (const f of filhos.flat(3)) if (f !== null && f !== undefined && f !== false) el.append(f);
+  return el;
+}
+
+const EDICAO = '__EDICAO__';            // 'pessoal', 'publica' (app completo) ou 'vitrine' (só demonstração)
+const REPO_URL = '__REPO_URL__';
+const PASTA_PADRAO = '__PASTA_PADRAO__';
+const DEMO = (() => { try { return JSON.parse($('demo-dados').textContent); } catch { return null; } })();
+let modoDemo = false;    // fora do app instalado, a edição pública mostra dados fictícios
+let demoNumero = 0;
+let desktop = null;      // API do app instalado
+let pasta = '';          // pasta do motor, caminho absoluto
+let dados = null;        // último retrato vindo do motor
+let previaAtual = null;
+let pedidoDaPrevia = null;
+
+// ─── Entrada: instalar como app, permissão, motor ───────────────────────────
+function entrada(...conteudo) {
+  $('telaApp').hidden = true; $('telaEntrada').hidden = false;
+  $('entradaCorpo').replaceChildren(...conteudo.flat().filter(Boolean));
+}
+const paragrafo = (texto, classe = '') => h('p', { class: classe, style: 'margin:0 0 10px' }, texto);
+
+async function abrirDemonstracao() {
+  modoDemo = true;
+  comandoNode = 'node';
+  const instalar = EDICAO === 'vitrine' ? null : desktop?.install;
+  let est = 'unavailable';
+  try { est = (await instalar?.state()) ?? 'unavailable'; } catch { /* fica indisponível */ }
+  const botao = est === 'available' ? h('button', { class: 'primario', onclick: () => instalar.request().catch(() => undefined) }, 'Instalar como app')
+    : est === 'installed' && instalar?.open ? h('button', { class: 'primario', onclick: () => instalar.open().catch(() => undefined) }, 'Abrir o app instalado')
+    : EDICAO === 'vitrine' ? h('button', { class: 'primario', onclick: () => { mostrar('ajustes'); $('secComo').scrollIntoView(); } }, 'Como ter o seu') : null;
+  $('demo').hidden = false;
+  colocar($('demo'),
+    h('div', {}, h('strong', {}, 'Demonstração com dados fictícios. '), 'Nada aqui é enviado à Receita e nada fica salvo. ' + (EDICAO === 'vitrine' ? 'Para emitir as notas da sua empresa, o app precisa ser instalado no seu computador.' : 'Para usar com a sua empresa, abra esta página no app Claude para desktop e escolha "Instalar como app".')),
+    botao);
+  $('secComo').hidden = EDICAO !== 'vitrine';
+  if (REPO_URL) { $('linkRepo').href = REPO_URL; $('linkRepo').textContent = REPO_URL.replace('https://', ''); }
+  await abrirApp();
+}
+
+async function telaFora() {
+  const instalar = desktop?.install;
+  let estado = 'unavailable';
+  try { estado = (await instalar?.state()) ?? 'unavailable'; } catch { /* fica indisponível */ }
+  const oferecer = (est) => {
+    if (est === 'opened' || est === 'cancelled') return;
+    const abrir = est === 'installed' && instalar?.open;
+    if (abrir || est === 'available') {
+      entrada(
+        paragrafo(abrir ? 'O app já está instalado neste computador.' : 'Esta página só emite notas quando instalada como app, porque precisa ler o certificado e rodar o motor na sua máquina.'),
+        h('button', { class: 'primario', onclick: () => instalar[abrir ? 'open' : 'request']().then(oferecer, (e) => entrada(paragrafo(`Não deu para ${abrir ? 'abrir' : 'instalar'}: ${e.message}`, 'faixa perigo'))) }, abrir ? 'Abrir o app' : 'Instalar como app'));
+    } else {
+      entrada(paragrafo('Esta página funciona só como app de desktop. Abra-a no Claude desktop, escolha "Instalar como app" no menu do artifact e depois abra o app instalado.'));
+    }
+  };
+  oferecer(estado);
+}
+
+async function telaPermissao(estado) {
+  const explicacao = {
+    prompt: 'O app precisa da sua permissão para ler arquivos e rodar comandos neste computador. Ele usa isso para instalar o motor, ler o certificado e gravar as notas.',
+    denied: 'A permissão de acesso a arquivos e comandos foi negada. Sem ela o app não consegue usar o certificado.',
+    unavailable: 'O acesso a arquivos e comandos não está disponível nesta janela. Pode ser uma regra da sua organização, ou o Claude ainda está identificando a versão da página: tente de novo em instantes.',
+  }[estado] ?? '';
+  const seguir = async (fn) => {
+    try { await fn(); } catch (e) { return entrada(paragrafo(`Não foi possível: ${e.message}`, 'faixa perigo'), h('button', { onclick: iniciar }, 'Tentar de novo')); }
+    iniciar();
+  };
+  entrada(paragrafo(explicacao),
+    estado === 'prompt' ? h('button', { class: 'primario', onclick: () => seguir(() => desktop.permissions.request(['full-access'])) }, 'Permitir acesso')
+    : estado === 'denied' ? h('button', { class: 'primario', onclick: () => seguir(() => desktop.permissions.manage()) }, 'Abrir permissões do app')
+    : h('button', { onclick: iniciar }, 'Tentar de novo'));
+}
+
+const junta = (...p) => p.map((x) => String(x).replace(/\\/g, '/'))
+  .map((x, i, a) => (i ? x.replace(/^\/+/, '') : x)).map((x, i, a) => (i < a.length - 1 ? x.replace(/\/+$/, '') : x)).join('/');
+const pai = (c) => {
+  const semBarra = junta(c).replace(/\/+$/, ''), i = semBarra.lastIndexOf('/');
+  if (i < 0) return junta(c);
+  const p = semBarra.slice(0, i);
+  return p === '' || /^[A-Za-z]:$/.test(p) ? p + '/' : p;
+};
+
+// Node usado para rodar o motor: o do sistema, se for 22.19+, ou um Node 22 privado baixado pelo npm para dentro da pasta.
+const NODE_PRIVADO = '22.23.5';
+const PACOTES_NODE = { 'win32/x64': 'node-win-x64', 'win32/arm64': 'node-win-arm64', 'linux/x64': 'node-linux-x64', 'linux/arm64': 'node-linux-arm64', 'darwin/x64': 'node-darwin-x64', 'darwin/arm64': 'node-bin-darwin-arm64' };
+let plataforma = '';
+let comandoNode = null;
+const nativo = (c) => (plataforma === 'win32' ? c.replace(/\//g, '\\') : c);
+const citar = (c) => `"${nativo(c)}"`;
+const serve = (v) => Boolean(v) && (v[0] > 22 || (v[0] === 22 && v[1] >= 19));
+
+async function versaoDoNode(comando) {
+  const r = await rodar(`${comando} --version`, { timeout: 30000 }).catch(() => null);
+  const v = /v(\d+)\.(\d+)\.(\d+)/.exec(r?.stdout ?? '');
+  return r && r.code === 0 && v ? [Number(v[1]), Number(v[2]), Number(v[3])] : null;
+}
+async function runtimePrivado() {
+  plataforma = plataforma || await desktop.os.platform();
+  const pacote = PACOTES_NODE[`${plataforma}/${await desktop.os.arch()}`];
+  return pacote ? { pacote, bin: junta(pasta, 'runtime/node_modules', pacote, 'bin', plataforma === 'win32' ? 'node.exe' : 'node') } : null;
+}
+
+async function situacaoMotor() {
+  const instalada = await desktop.fs.readFile(junta(pasta, 'motor-versao.txt'), 'utf8').then((t) => t.trim(), () => null);
+  const temDeps = await desktop.fs.exists(junta(pasta, 'node_modules/open-nfse/package.json')).catch(() => false);
+  const rt = await runtimePrivado();
+  if (rt && await desktop.fs.exists(rt.bin).catch(() => false)) comandoNode = citar(rt.bin);
+  else comandoNode = serve(await versaoDoNode('node')) ? 'node' : null;
+  return { instalada, pronto: instalada === MOTOR.versao && temDeps && Boolean(comandoNode), temDeps };
+}
+
+async function telaInstalacao(sit) {
+  const campo = h('input', { id: 'pastaMotor', class: 'mono', value: pasta, 'aria-label': 'Pasta do motor' });
+  const log = h('pre', { hidden: true });
+  const anotar = (t) => { log.hidden = false; log.append(t + '\n'); log.scrollTop = log.scrollHeight; };
+  const botao = h('button', { class: 'primario' }, sit.instalada ? `Atualizar o motor para a versão ${MOTOR.versao}` : 'Instalar o motor nesta pasta');
+  botao.addEventListener('click', async () => {
+    botao.disabled = true; campo.disabled = true; log.replaceChildren();
+    try {
+      pasta = junta(campo.value.trim().replace(/[\\/]+$/, ''));
+      if (!pasta) throw new Error('Informe a pasta.');
+      await instalarMotor(anotar);
+      guardar('nfse.pasta', pasta);
+      await abrirApp();
+    } catch (e) {
+      anotar('FALHOU: ' + e.message);
+      botao.disabled = false; campo.disabled = false;
+    }
+  });
+  entrada(
+    paragrafo(sit.instalada
+      ? `Há um motor na versão ${sit.instalada} nesta pasta. A atualização regrava só o código do motor (src/ e package.json). Seus dados e o certificado configurado ficam como estão.`
+      : 'O motor é o programa que assina e envia as notas. O app grava o código dele na pasta abaixo e baixa as dependências pelo npm (precisa de internet). Se o Node.js do sistema for anterior ao 22.19, o app baixa um Node 22 para uso próprio, dentro desta pasta.'),
+    h('label', { for: 'pastaMotor', style: 'margin-bottom:10px' }, 'Pasta do motor', campo),
+    botao, log);
+}
+
+async function rodar(comando, opcoes) {
+  const r = await desktop.childProcess.exec(comando, opcoes);
+  return { ...r, saida: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim() };
+}
+
+async function instalarMotor(anotar) {
+  // Só escreve em pasta vazia, inexistente ou que já seja do motor.
+  if (await desktop.fs.exists(pasta)) {
+    const itens = await desktop.fs.readdir(pasta);
+    const nossa = itens.some((i) => i.name === 'motor-versao.txt' || i.name === '.motor-nfse') || await desktop.fs.readFile(junta(pasta, 'package.json'), 'utf8').then((t) => JSON.parse(t).name === 'nfse-local', () => false);
+    if (itens.length && !nossa) throw new Error('Esta pasta já tem outros arquivos. Escolha uma pasta vazia ou nova para o motor.');
+  }
+  await desktop.fs.mkdir(pasta, { recursive: true });
+  await desktop.fs.writeFile(junta(pasta, '.motor-nfse'), 'Pasta do motor do Emissor NFS-e local.\n', 'utf8');
+
+  anotar('Conferindo o Node.js…');
+  const doSistema = await versaoDoNode('node');
+  const rotulo = doSistema ? `v${doSistema.join('.')}` : 'ausente';
+  const jaBaixado = await runtimePrivado();
+  if (jaBaixado && await desktop.fs.exists(jaBaixado.bin).catch(() => false) && serve(await versaoDoNode(citar(jaBaixado.bin)))) {
+    comandoNode = citar(jaBaixado.bin);
+    anotar('Node privado do app já está na pasta.');
+  } else if (serve(doSistema)) {
+    comandoNode = 'node';
+    anotar(`Node.js ${rotulo} do sistema atende.`);
+  } else {
+    const npm = await rodar('npm --version', { timeout: 60000 }).catch(() => ({ code: 1 }));
+    if (npm.code !== 0) throw new Error('Não encontrei o npm. Instale o Node.js (nodejs.org), qualquer versão recente, e tente de novo.');
+    const rt = await runtimePrivado();
+    if (!rt) throw new Error(`O Node.js do sistema é ${rotulo} e não há Node 22 pronto para este tipo de computador. Instale o Node.js 22.19 ou mais novo.`);
+    anotar(`O Node.js do sistema é ${rotulo}. Baixando o Node ${NODE_PRIVADO} só para o app (cerca de 30 MB). O do sistema não muda…`);
+    await desktop.fs.mkdir(junta(pasta, 'runtime'), { recursive: true });
+    await desktop.fs.writeFile(junta(pasta, 'runtime/package.json'), JSON.stringify({ name: 'nfse-runtime', private: true, dependencies: { [rt.pacote]: NODE_PRIVADO } }, null, 2) + '\n', 'utf8');
+    const r = await rodar('npm install --no-audit --no-fund --engine-strict=false', { cwd: junta(pasta, 'runtime'), timeout: 900000 });
+    if (r.code !== 0) throw new Error(`O npm não conseguiu baixar o Node:\n${r.saida.slice(-1500)}`);
+    const privado = await versaoDoNode(citar(rt.bin));
+    if (!serve(privado)) throw new Error(`O Node baixado não respondeu em ${nativo(rt.bin)}.`);
+    comandoNode = citar(rt.bin);
+    anotar(`Node v${privado.join('.')} pronto dentro da pasta do motor.`);
+  }
+
+  anotar(`Gravando o motor em ${pasta}…`);
+  for (const [nome, conteudo] of Object.entries(MOTOR.arquivos)) {
+    const destino = junta(pasta, nome);
+    await desktop.fs.mkdir(destino.slice(0, destino.lastIndexOf('/')), { recursive: true });
+    await desktop.fs.writeFile(destino, conteudo, 'utf8');
+  }
+  anotar('Baixando as dependências do motor (npm ci). Pode levar um minuto…');
+  const npm = await rodar('npm ci --omit=dev --no-audit --no-fund --engine-strict=false', { cwd: pasta, timeout: 600000 });
+  if (npm.code !== 0) throw new Error(`O npm terminou com erro:\n${npm.saida.slice(-1500)}`);
+  await desktop.fs.writeFile(junta(pasta, 'motor-versao.txt'), MOTOR.versao + '\n', 'utf8');
+  anotar('Motor instalado.');
+}
+
+// ─── Chamada ao motor (uma por vez) ──────────────────────────────────────────
+let fila = Promise.resolve();
+let emAndamento = 0;
+function motorDemo(acao, extra) {
+  const copia = (x) => JSON.parse(JSON.stringify(x));
+  const t = DEMO.tudo;
+  const descricaoDe = (p, comp) => String(p.servico.descricao)
+    .replace(/\{competencia\}/g, `${comp.slice(5, 7)}/${comp.slice(0, 4)}`).replace(/\{mes\}/g, nomeMes(comp)).replace(/\{ano\}/g, comp.slice(0, 4));
+  const digitos = (x) => String(x ?? '').replace(/\D/g, '');
+  if (acao === 'tudo') return copia(t);
+  if (acao === 'previa' || acao === 'emitir') {
+    const p = extra.pedido ?? {}, d = digitos(p.tomador?.documento);
+    if (!(d.length === 11 || d.length === 14) || !String(p.tomador?.nome ?? '').trim() || !/^\d{6}$/.test(String(p.servico?.cTribNac ?? '')) || !String(p.servico?.descricao ?? '').trim() || !(Number(p.valor) > 0)) {
+      throw new Error('Preencha o tomador (CPF ou CNPJ e nome), o código de tributação com 6 dígitos, a descrição e o valor.');
+    }
+    const comp = p.competencia || t.estado.hoje;
+    if (comp > t.estado.hoje) throw new Error('A competência não pode ser futura.');
+    const duplicada = [...t.notas.filter((n) => n.status === 'autorizada').map((n) => [n.tomadorDocumento, n.competencia]), ...t.historico.ultimas.filter((n) => !n.cancelada && n.tomador).map((n) => [n.tomador.documento, n.competencia])]
+      .some(([doc, c]) => doc === d && c.slice(0, 7) === comp.slice(0, 7));
+    if (acao === 'previa') {
+      const r = copia(DEMO.previa);
+      return {
+        ...r, previaId: 'demo', confere: 'demo', numeroPrevisto: String(demoNumero + 1), duplicada,
+        avisos: ['Demonstração: esta prévia não usa certificado e nada será enviado à Receita.', ...(duplicada ? ['Já existe nota para este tomador nesta competência.'] : [])],
+        resumo: { ...r.resumo, tomador: `${p.tomador.nome} (${d.length === 11 ? 'CPF' : 'CNPJ'} ${d})`, servico: `${p.servico.cTribNac}${p.servico.cNBS ? ` · NBS ${p.servico.cNBS}` : ''}`, descricao: descricaoDe(p, comp), valor: Number(p.valor), competencia: comp },
+        xml: 'No app instalado, o XML da DPS aparece aqui.',
+      };
+    }
+    demoNumero++;
+    const nota = { ...copia(DEMO.nota), id: `demo-${demoNumero}`, nDPS: String(demoNumero), numeroNfse: String(demoNumero), tomadorNome: p.tomador.nome, tomadorDocumento: d, descricao: descricaoDe(p, comp), valor: Number(p.valor), competencia: comp, criadaEm: new Date().toISOString(), ...(p.modeloId ? { modeloId: p.modeloId } : {}) };
+    t.notas.unshift(nota);
+    t.pendencias = (t.pendencias ?? []).filter((m) => m.tomador.documento !== d);
+    for (const c of t.historico.clientes) if (c.documento === d && comp.slice(0, 7) === t.estado.hoje.slice(0, 7)) c.emitidaNesteMes = true;
+    const amb = t.estado.ambientes.find((a) => a.id === 'simulado'); if (amb) amb.proximoNumero = demoNumero + 1;
+    return nota;
+  }
+  if (acao === 'buscarNotas') {
+    const q = String(extra.busca ?? '').toLowerCase();
+    return { notas: t.historico.ultimas.filter((n) => [n.numero, n.tomador?.nome, n.tomador?.documento, n.servico?.descricao].join(' ').toLowerCase().includes(q)) };
+  }
+  if (acao === 'notaDoHistorico') {
+    const n = t.historico.ultimas.find((x) => x.numero === String(extra.ref).trim() || x.chave === String(extra.ref).trim());
+    if (!n) throw new Error(`Não achei a nota "${extra.ref}" entre as notas de exemplo.`);
+    return copia(n);
+  }
+  throw new Error(EDICAO === 'vitrine' ? 'Na demonstração isto fica desligado. Para usar com a sua empresa, veja "Como ter o seu", em Ajustes.' : 'Na demonstração isto fica desligado. Para usar com a sua empresa, abra esta página no app Claude para desktop e instale como app.');
+}
+
+function motor(acao, extra = {}, rotulo = 'Trabalhando…', limite = 180000) {
+  const tarefa = async () => {
+    emAndamento++; $('ocupado').textContent = rotulo;
+    try {
+      if (modoDemo) return motorDemo(acao, extra);
+      const r = await desktop.childProcess.exec(`${comandoNode} src/rpc.ts`, { cwd: pasta, input: JSON.stringify({ acao, ...extra }), timeout: limite });
+      const linha = String(r.stdout ?? '').split('\n').map((l) => l.trim()).filter((l) => l.startsWith('{"ok"')).pop();
+      if (!linha) throw new Error(`O motor não respondeu (código ${r.code}). ${String(r.stderr ?? '').trim().slice(-600)}`);
+      const resposta = JSON.parse(linha);
+      if (!resposta.ok) throw new Error(resposta.erro || 'Erro no motor.');
+      return resposta.dado;
+    } finally {
+      if (--emAndamento === 0) $('ocupado').textContent = '';
+    }
+  };
+  const p = fila.then(tarefa, tarefa);
+  fila = p.catch(() => undefined);
+  return p;
+}
+
+// ─── App ─────────────────────────────────────────────────────────────────────
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const nomeMes = (aaaaMm) => MESES[Number(aaaaMm.slice(5, 7)) - 1] ?? '';
+const amb = () => $('ambiente').value || guardado('nfse.ambiente') || 'simulado';
+const ambInfo = () => dados.estado.ambientes.find((a) => a.id === $('ambiente').value);
+const num = (texto) => Number(String(texto).replace(/\./g, '').replace(',', '.'));
+const valorCampo = (v) => (v || v === 0 ? Number(v).toFixed(2).replace('.', ',') : '');
+const doc = (t) => (t ? `${t.tipo ?? (String(t.documento).length === 11 ? 'CPF' : 'CNPJ')} ${t.documento}` : '');
+
+function dialogo(titulo, corpo, botoes) {
+  return new Promise((resolver) => {
+    $('dlgForm').replaceChildren(h('h3', {}, titulo), ...[corpo].flat().filter(Boolean),
+      h('div', { class: 'linha', style: 'margin-top:16px;justify-content:flex-end' },
+        botoes.map((b) => h('button', { type: 'button', class: b.classe || '', id: b.id, disabled: b.desabilitado, onclick: () => { $('dlg').close(); resolver(b.valor); } }, b.texto))));
+    $('dlg').oncancel = () => resolver(null);
+    $('dlg').showModal();
+  });
+}
+const avisar = (titulo, texto) => dialogo(titulo, h('p', { style: 'margin:0;white-space:pre-wrap;overflow-wrap:anywhere' }, texto), [{ texto: 'Fechar', valor: true, classe: 'primario' }]);
+
+/** Roda uma ação, mostra o erro se houver e relê tudo. */
+async function acao(fn, titulo) {
+  try { await fn(); } catch (e) { await avisar(titulo, e.message); }
+  await atualizar().catch((e) => avisar('Leitura', e.message));
+}
+
+/** Troca o conteúdo de um elemento, achatando listas e ignorando vazios. */
+const colocar = (el, ...itens) => el.replaceChildren(...itens.flat(3).filter((x) => x !== null && x !== undefined && x !== false));
+
+/** Tabela simples: colunas = [{ titulo, classe }], linhas = [[células]]. */
+function tabela(colunas, linhas, vazio) {
+  if (!linhas.length) return h('p', { class: 'suave', style: 'margin:0' }, vazio);
+  return h('div', { class: 'rolagem' }, h('table', {},
+    h('thead', {}, h('tr', {}, colunas.map((c) => h('th', { scope: 'col', class: c.classe || '' }, c.titulo)))),
+    h('tbody', {}, linhas.map((l) => h('tr', {}, l.map((cel, i) => h('td', { class: colunas[i].classe || '' }, cel)))))));
+}
+
+// ─── Navegação ───────────────────────────────────────────────────────────────
+const VISTAS = ['inicio', 'emitir', 'notas', 'rotina', 'ajustes'];
+function mostrar(vista) {
+  if (!VISTAS.includes(vista)) vista = 'inicio';
+  for (const v of VISTAS) $('vista-' + v).hidden = v !== vista;
+  for (const a of document.querySelectorAll('.menu > a')) a.dataset.vista === vista ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  try { if (location.hash !== '#' + vista) history.replaceState(null, '', '#' + vista); } catch { /* sem histórico: segue */ }
+  window.scrollTo(0, 0);
+}
+document.addEventListener('click', (ev) => {
+  const alvo = ev.target.closest('[data-vista], [data-ir]');
+  if (!alvo) return;
+  ev.preventDefault();
+  const destino = alvo.dataset.vista || alvo.dataset.ir;
+  if (destino === 'emitir') irPasso(1);
+  mostrar(destino);
+});
+
+async function abrirApp() {
+  await atualizar();
+  $('telaEntrada').hidden = true; $('telaApp').hidden = false;
+  irPasso(1);
+  mostrar((location.hash || '').slice(1) || 'inicio');
+}
+
+// ─── Leitura e desenho ───────────────────────────────────────────────────────
+async function atualizar() {
+  dados = await motor('tudo', { ambiente: amb() }, 'Lendo…');
+  const { estado, config } = dados;
+
+  const sel = $('ambiente'), querido = amb();
+  sel.replaceChildren(...estado.ambientes.map((a) => h('option', { value: a.id, disabled: !a.habilitado }, a.nome.split(' (')[0] + (a.habilitado ? '' : ' (bloqueado)'))));
+  const valido = estado.ambientes.find((a) => a.id === querido && a.habilitado) ? querido : 'simulado';
+  sel.value = valido;
+  if (valido !== querido) { guardar('nfse.ambiente', valido); return atualizar(); }
+
+  $('producao').hidden = valido !== 'producao';
+  const c = estado.certificado;
+  $('statusCert').replaceChildren(h('span', { class: 'ponto ' + (c.ok ? (c.diasRestantes > 15 ? 'ok' : 'alerta') : 'alerta') }), c.ok ? `Certificado válido por ${c.diasRestantes} dias` : c.configurado ? 'Certificado com problema' : 'Sem certificado');
+  $('statusCert').title = c.ok ? c.titular : (c.erro ?? '');
+  $('statusLayout').textContent = `Leiaute ${ambInfo().layout} · próxima DPS nº ${ambInfo().proximoNumero}`;
+  const e = estado.empresa;
+  $('empresaLinha').textContent = e ? `${e.razaoSocial.split(' - ')[0]} · CNPJ ${e.cnpj} · ${nomeMes(estado.hoje)} de ${estado.hoje.slice(0, 4)}` : '';
+
+  // Avisos de configuração, cada um levando ao lugar onde se resolve.
+  const ro = dados.historico.regimeObservado;
+  const avisos = [];
+  const levar = (texto) => h('button', { class: 'mini', 'data-vista': 'ajustes' }, texto);
+  for (const p of estado.problemasEmpresa) avisos.push(h('div', { class: 'faixa alerta linha' }, h('span', {}, p),
+    ro?.pTotTribSN && e && /tributos/.test(p) ? h('button', { class: 'mini', onclick: () => acao(() => motor('salvarEmpresa', { empresa: { ...e, pTotTribSN: ro.pTotTribSN } }, 'Salvando…'), 'Empresa') }, `Usar ${pct(ro.pTotTribSN)}, da nota nº ${ro.daNota}`) : levar('Abrir Ajustes')));
+  if (!c.ok) avisos.push(h('div', { class: 'faixa alerta linha' }, h('span', {}, `${c.erro} Só o ambiente simulado funciona até você informar o certificado.`), levar('Informar o certificado')));
+  if (c.confereComEmpresa === false) avisos.push(h('div', { class: 'faixa perigo' }, `O certificado é do CNPJ ${c.cnpj}, de raiz diferente da empresa cadastrada.`));
+  if (c.ok && !config.permitirProducao) avisos.push(h('div', { class: 'faixa alerta linha' }, h('span', {}, 'Produção está bloqueada. Emita primeiro na Produção Restrita e depois libere.'), levar('Liberar em Ajustes')));
+  $('avisos').replaceChildren(...avisos);
+
+  desenharInicio(); desenharClientesDoPasso1(); desenharNotasEClientes(); desenharRotina(); desenharAjustes();
+}
+
+const linhaNotaHistorico = (n, comAcoes) => [
+  n.numero || '—', dataBr(n.emitidaEm || n.competencia), n.tomador?.nome ?? 'sem tomador', brl(n.valor),
+  ...(comAcoes ? [h('span', { class: 'chip ' + (n.cancelada ? '' : 'ok') }, n.cancelada ? 'cancelada' : 'autorizada')] : []),
+  h('div', { class: 'linha' },
+    h('button', { class: 'mini', onclick: () => copiarNota(n) }, 'Copiar'),
+    h('button', { class: 'mini', onclick: () => arquivoHistorico(n, 'pdf') }, 'PDF'),
+    comAcoes ? h('button', { class: 'mini', onclick: () => arquivoHistorico(n, 'xml') }, 'XML') : null,
+    comAcoes && !n.cancelada ? h('button', { class: 'mini perigo', onclick: () => cancelarHistorico(n) }, 'Cancelar') : null),
+];
+
+function desenharInicio() {
+  const mes = nomeMes(dados.estado.hoje);
+  $('tituloPendencias').textContent = `Falta emitir em ${mes}`;
+  $('secPendencias').hidden = !dados.modelos.some((m) => m.recorrencia === 'mensal');
+  $('chipPendencias').hidden = !dados.pendencias.length;
+  $('chipPendencias').textContent = dados.pendencias.length === 1 ? '1 nota mensal' : `${dados.pendencias.length} notas mensais`;
+  $('pendencias').replaceChildren(...(dados.pendencias.length
+    ? dados.pendencias.map((m) => h('div', { class: 'caixa', style: 'justify-content:space-between;align-items:center' },
+        h('div', {}, h('strong', { style: 'font-weight:600' }, m.tomador.nome), h('small', {}, `${m.servico.descricao} · todo mês`)),
+        h('div', { style: 'flex-direction:row;gap:16px;align-items:center' }, h('span', { class: 'mono', style: 'font-size:16px;font-weight:500' }, brl(m.valor)),
+          h('button', { onclick: () => comecar({ origem: `modelo "${m.nome}"`, modeloId: m.id, tomador: m.tomador, servico: m.servico, valor: m.valor }) }, `Emitir a de ${mes}`))))
+    : [h('p', { class: 'suave', style: 'margin:0' }, `Todas as notas mensais de ${mes} já foram emitidas neste ambiente.`)]));
+
+  const ultimas = dados.historico.ultimas.filter((n) => !n.cancelada).slice(0, 5);
+  $('ultimasInicio').replaceChildren(dados.historico.sincronizadoEm
+    ? tabela([{ titulo: 'Nº' }, { titulo: 'Emitida' }, { titulo: 'Tomador' }, { titulo: 'Valor', classe: 'num' }, { titulo: 'Ação' }], ultimas.map((n) => linhaNotaHistorico(n, false)), 'Nenhuma nota emitida encontrada na Receita.')
+    : h('div', { class: 'linha' }, h('span', { class: 'suave' }, 'O app ainda não leu suas notas na Receita. Com a leitura ele mostra as notas e aprende seus clientes.'),
+        h('button', { onclick: lerReceita, disabled: !dados.estado.certificado.ok }, 'Ler notas da Receita')));
+}
+
+function clientesConhecidos() {
+  const lidos = dados.historico.clientes.map((c) => ({
+    chave: c.documento, nome: c.nome, detalhe: `${c.recorrente ? 'Recorrente' : 'Eventual'} · última em ${dataBr(c.ultimaCompetencia).slice(3)}`,
+    valor: c.valorFixo ? brl(c.valorUltimo) : `${brl(c.valorUltimo)} (varia)`, pendente: c.recorrente && !c.emitidaNesteMes, recorrente: c.recorrente,
+    base: () => baseDoCliente(c) }));
+  const soModelo = dados.modelos.filter((m) => !dados.historico.clientes.some((c) => c.documento === m.tomador.documento)).map((m) => ({
+    chave: m.id, nome: m.tomador.nome, detalhe: `Modelo "${m.nome}"`, valor: brl(m.valor), pendente: dados.pendencias.some((p) => p.id === m.id), recorrente: m.recorrencia === 'mensal',
+    base: () => ({ origem: `modelo "${m.nome}"`, modeloId: m.id, tomador: m.tomador, servico: m.servico, valor: m.valor }) }));
+  return [...lidos, ...soModelo];
+}
+
+function baseDoCliente(c) {
+  const modelo = dados.modelos.find((m) => m.tomador.documento === c.documento);
+  const [ano, mes] = c.ultimaCompetencia.split('-');
+  return {
+    origem: `última nota de ${c.nome} (nº ${c.ultimoNumero}, ${mes}/${ano})`, modeloId: modelo?.id,
+    tomador: { documento: c.documento, nome: c.nome, email: c.email, endereco: c.endereco },
+    // Se a descrição da última nota cita o mês dela, vira {competencia} para servir em qualquer mês.
+    servico: { ...c.servico, descricao: c.servico.descricao.replaceAll(`${mes}/${ano}`, '{competencia}') },
+    valor: c.valorFixo ? c.valorUltimo : null, recorrente: c.recorrente,
+  };
+}
+
+function desenharClientesDoPasso1() {
+  const lista = clientesConhecidos();
+  $('cartoesClientes').replaceChildren(...(lista.length
+    ? lista.map((c) => h('button', { class: 'opcao', style: 'min-height:128px', onclick: () => comecar(c.base()) },
+        h('strong', {}, c.nome), h('span', {}, c.detalhe), h('span', { class: 'valor' }, c.valor),
+        h('span', { class: 'chip ' + (c.pendente ? 'alerta' : ''), style: 'align-self:flex-start;color:inherit' }, c.pendente ? `falta ${nomeMes(dados.estado.hoje)}` : c.recorrente ? 'recorrente' : 'eventual')))
+    : [h('p', { class: 'suave', style: 'margin:0' }, 'Ainda não conheço seus clientes. Leia as notas da Receita em "Notas e clientes", ou comece em branco.')]));
+}
+
+function desenharNotasEClientes() {
+  const hst = dados.historico, cert = dados.estado.certificado;
+  $('histResumo').textContent = hst.sincronizadoEm ? `${hst.total} nota(s) lida(s) · última leitura ${dataHora(hst.sincronizadoEm)}` : 'Receita ainda não lida';
+  $('sincronizar').disabled = !cert.ok;
+  $('sincronizar').className = hst.sincronizadoEm ? '' : 'primario';
+  $('histCorpo').replaceChildren(tabela(
+    [{ titulo: 'Cliente' }, { titulo: 'Notas', classe: 'num' }, { titulo: 'Última' }, { titulo: 'Valor', classe: 'num' }, { titulo: 'Situação' }, { titulo: 'Ação' }],
+    hst.clientes.map((c) => [
+      h('div', {}, c.nome, h('div', { class: 'suave mono' }, `${c.tipo} ${c.documento} · serviço ${c.servico.cTribNac}`)),
+      String(c.notas), dataBr(c.ultimaCompetencia).slice(3),
+      h('div', {}, brl(c.valorUltimo), c.valorFixo ? null : h('div', { class: 'suave' }, `varia · mediana ${brl(c.valorMediano)}`)),
+      h('div', { class: 'linha' }, h('span', { class: 'chip ' + (c.recorrente ? 'ok' : '') }, c.recorrente ? 'recorrente' : 'eventual'),
+        c.emitidaNesteMes ? h('span', { class: 'chip' }, 'emitida este mês') : c.recorrente ? h('span', { class: 'chip alerta' }, 'falta este mês') : null),
+      h('button', { class: 'mini', onclick: () => comecar(baseDoCliente(c)) }, 'Emitir'),
+    ]),
+    hst.sincronizadoEm ? 'Nenhuma nota emitida pela empresa foi encontrada.' : `A leitura traz tudo o que a empresa já emitiu, pelo portal ou por qualquer sistema. É só consulta e funciona com a Produção bloqueada.${cert.ok ? '' : ' Informe o certificado em Ajustes primeiro.'}`));
+  desenharHistorico(hst.ultimas);
+
+  const classes = { autorizada: 'ok', cancelada: '', pendente: 'alerta', rejeitada: 'perigo' };
+  $('reenviar').hidden = !dados.notas.some((n) => n.status === 'pendente');
+  $('notasApp').replaceChildren(tabela(
+    [{ titulo: 'Emitida' }, { titulo: 'Nº' }, { titulo: 'Tomador' }, { titulo: 'Competência' }, { titulo: 'Valor', classe: 'num' }, { titulo: 'Situação' }, { titulo: 'Ações' }],
+    dados.notas.map((n) => [dataBr(n.criadaEm), n.numeroNfse ?? '—',
+      h('div', {}, n.tomadorNome, n.mensagem ? h('div', { class: 'suave', style: 'overflow-wrap:anywhere' }, n.mensagem) : null),
+      dataBr(n.competencia).slice(3), brl(n.valor), h('span', { class: 'chip ' + classes[n.status] }, n.status),
+      h('div', { class: 'linha' },
+        n.chaveAcesso && n.ambiente !== 'simulado' ? h('button', { class: 'mini', onclick: () => abrirArquivo(n, 'pdf') }, 'PDF') : null,
+        n.chaveAcesso ? h('button', { class: 'mini', onclick: () => abrirArquivo(n, 'xml') }, 'XML') : null,
+        n.status !== 'cancelada' && n.ambiente !== 'simulado' ? h('button', { class: 'mini', title: 'Consulta a Receita e atualiza esta linha', onclick: () => acao(() => motor('conferir', { id: n.id }, 'Consultando a Receita…'), 'Conferência') }, 'Conferir') : null,
+        n.status === 'autorizada' ? h('button', { class: 'mini perigo', onclick: () => cancelarNota(n) }, 'Cancelar') : null)]),
+    'Nenhuma nota emitida por aqui neste ambiente.'));
+
+  $('modelosLista').replaceChildren(tabela(
+    [{ titulo: 'Modelo' }, { titulo: 'Tomador' }, { titulo: 'Valor', classe: 'num' }, { titulo: 'Ritmo' }, { titulo: 'Ações' }],
+    dados.modelos.map((m) => [m.nome, m.tomador.nome, brl(m.valor), m.recorrencia === 'mensal' ? 'mensal' : 'avulso',
+      h('div', { class: 'linha' }, h('button', { class: 'mini', onclick: () => comecar({ origem: `modelo "${m.nome}"`, modeloId: m.id, tomador: m.tomador, servico: m.servico, valor: m.valor }) }, 'Emitir'),
+        h('button', { class: 'mini perigo', onclick: () => excluirModelo(m) }, 'Excluir'))]),
+    'Nenhum modelo salvo. Marque "Guardar como modelo mensal" ao emitir.'));
+}
+
+function desenharHistorico(notas) {
+  $('tabelaHistorico').replaceChildren(tabela(
+    [{ titulo: 'Nº' }, { titulo: 'Emitida' }, { titulo: 'Tomador' }, { titulo: 'Valor', classe: 'num' }, { titulo: 'Situação' }, { titulo: 'Ações' }],
+    notas.map((n) => linhaNotaHistorico(n, true)),
+    dados.historico.sincronizadoEm ? 'Nenhuma nota encontrada.' : 'Leia as notas da Receita para ver o histórico aqui.'));
+}
+
+function desenharRotina() {
+  const r = dados.rotina, mes = nomeMes(r.mes);
+  $('rotinaTitulo').textContent = `Fechamento de ${mes}`;
+  const lido = Boolean(dados.historico.sincronizadoEm);
+  $('rotinaAviso').replaceChildren(...[
+    !lido ? h('div', { class: 'faixa alerta' }, 'Os números abaixo dependem da leitura das notas na Receita, que ainda não foi feita.') : null,
+    lido && !r.cobreDozeMeses && r.rbt12Origem === 'notas' ? h('div', { class: 'faixa alerta' }, `As notas lidas começam em ${r.primeiroMesLido ? r.primeiroMesLido.slice(5) + '/' + r.primeiroMesLido.slice(0, 4) : 'data desconhecida'} e não cobrem 12 meses, então o RBT12 abaixo está subestimado. Informe o RBT12 em "Projeção" para corrigir a alíquota.`) : null,
+    r.mei ? h('div', { class: 'faixa alerta' }, 'Empresa cadastrada como MEI: o DAS é fixo e a estimativa pelo Anexo III não se aplica.') : null,
+  ].filter(Boolean));
+  const cartao = (rotulo, valor, nota, chip) => h('div', { class: 'numero' }, h('div', { class: 'linha', style: 'justify-content:space-between' }, h('span', { class: 'suave' }, rotulo), h('span', { class: 'chip' }, chip)), h('div', { class: 'grande' }, valor), h('div', { class: 'suave' }, nota));
+  $('rotinaNumeros').replaceChildren(
+    cartao('Faturado no mês', brl(r.faturadoMes), `${r.notasMes} nota(s) em ${mes}`, 'das notas'),
+    cartao('DAS estimado', brl(r.dasEstimado), `${(r.aliquotaEfetiva * 100).toFixed(2).replace('.', ',')}% efetivos no Anexo III · vence ${dataBr(r.vencimentoDasDoMes)}`, 'estimativa'),
+    cartao('Pró-labore mínimo', brl(r.proLaboreMinimo), '28% do faturado, para manter o Fator R', 'estimativa'));
+
+  const item = (titulo, detalhe, chip, classe = '') => h('li', {}, h('span', {}, h('strong', {}, titulo), h('span', { class: 'suave' }, detalhe)), h('span', { class: 'chip ' + classe }, chip));
+  const pend = dados.pendenciasProducao ?? dados.pendencias;
+  $('rotinaChecklist').replaceChildren(
+    item('Notas mensais emitidas', pend.length ? `Falta: ${pend.map((m) => m.tomador.nome).join(', ')}` : 'Nenhuma pendente neste ambiente', pend.length ? `${pend.length} pendente(s)` : 'em dia', pend.length ? 'alerta' : 'ok'),
+    item('Histórico lido da Receita', lido ? `Última leitura ${dataHora(dados.historico.sincronizadoEm)}` : 'Ainda não lido', lido ? 'em dia' : 'a fazer', lido ? 'ok' : 'alerta'),
+    item('DAS conferido com a contabilidade', 'Compare a estimativa com o PGDAS-D', 'com você'),
+    item('RBT12', `${brl(r.rbt12)} (${r.rbt12Origem === 'notas' ? 'somado das notas' : 'informado por você'})`, r.rbt12Origem === 'notas' && !r.cobreDozeMeses ? 'incompleto' : 'ok', r.rbt12Origem === 'notas' && !r.cobreDozeMeses ? 'alerta' : 'ok'));
+  $('rotinaPrazos').replaceChildren(...r.prazos.map((p) => item(`${p.data.slice(0, 4) === r.mes.slice(0, 4) ? dataBr(p.data).slice(0, 5) : dataBr(p.data)} · ${p.titulo}`, p.valorEstimado !== undefined ? `Estimado em ${brl(p.valorEstimado)}` : p.detalhe, p.dias < 0 ? 'vencido' : p.dias === 0 ? 'hoje' : `${p.dias} dias`, p.dias <= 7 ? 'alerta' : '')));
+
+  const maior = Math.max(1, ...r.ultimosMeses.map((m) => m.total));
+  $('rotinaMeses').replaceChildren(h('div', { class: 'meses' }, r.ultimosMeses.map((m) => h('div', { class: 'mes' },
+    h('span', { class: 'suave' }, `${m.mes.slice(5)}/${m.mes.slice(0, 4)}`),
+    h('div', { class: 'barra', role: 'img', 'aria-label': `${brl(m.total)} em ${m.notas} nota(s)` }, h('div', { style: `width:${Math.round((m.total / maior) * 100)}%` })),
+    h('span', {}, brl(m.total))))));
+
+  const proj = [h('p', { style: 'margin:0 0 8px' }, `Média dos últimos 12 meses: ${brl(r.media12)} por mês (RBT12 de ${brl(r.rbt12)}).`)];
+  if (r.meta && r.naMeta) {
+    const fracao = Math.min(100, Math.round((r.media12 / r.meta) * 100));
+    proj.push(h('div', { class: 'linha suave', style: 'justify-content:space-between' }, h('span', {}, `Média atual: ${brl(r.media12)}`), h('span', {}, `Meta: ${brl(r.meta)}`)),
+      h('div', { class: 'barra', role: 'img', 'aria-label': `A média atual é ${fracao}% da meta` }, h('div', { style: `width:${fracao}%` })),
+      h('p', { style: 'margin:10px 0 0;max-width:72ch' }, `Na meta, o RBT12 chega a ${brl(r.naMeta.rbt12)} e a alíquota efetiva do Anexo III vai de ${(r.aliquotaEfetiva * 100).toFixed(2).replace('.', ',')}% para ${(r.naMeta.aliquotaEfetiva * 100).toFixed(2).replace('.', ',')}%. O DAS de um mês na meta fica perto de ${brl(r.naMeta.dasMensal)}, e o pró-labore mínimo pelo Fator R, ${brl(r.naMeta.proLaboreMinimo)}.`));
+  } else {
+    proj.push(h('p', { class: 'suave', style: 'margin:0' }, 'Informe uma meta mensal abaixo para ver a alíquota e o DAS nesse patamar.'));
+  }
+  $('rotinaProjecao').replaceChildren(...proj);
+  const fr = $('formRotina'), e = dados.estado.empresa;
+  if (e && document.activeElement?.form !== fr) { fr.metaMensal.value = e.metaMensal ? valorCampo(e.metaMensal) : ''; fr.rbt12Manual.value = e.rbt12Manual ? valorCampo(e.rbt12Manual) : ''; }
+}
+
+function desenharAjustes() {
+  const { estado, config } = dados, ro = dados.historico.regimeObservado;
+  const fc = $('formConfig');
+  if (document.activeElement?.form !== fc) {
+    fc.pfxPath.value = config.pfxPath; fc.pfxSenha.value = '';
+    fc.pfxSenha.placeholder = config.temSenha ? 'em branco mantém a atual' : 'senha do .pfx';
+    fc.permitirProducao.checked = config.permitirProducao; fc.layoutProducao.value = config.layoutProducao;
+    fc.pfxPath.disabled = config.fixadoNoEnv.pfxPath; fc.pfxSenha.disabled = config.fixadoNoEnv.pfxSenha; fc.permitirProducao.disabled = config.fixadoNoEnv.permitirProducao;
+  }
+  const e = estado.empresa, fe = $('formEmpresa');
+  if (e && document.activeElement?.form !== fe) {
+    for (const k of ['cnpj', 'razaoSocial', 'codMunicipio', 'email', 'serie']) fe[k].value = e[k] ?? '';
+    fe.opSimpNac.value = e.regime.opSimpNac; fe.regApTribSN.value = e.regime.regApTribSN ?? '1'; fe.regEspTrib.value = e.regime.regEspTrib;
+    fe.pTotTribSN.value = e.pTotTribSN === null || e.pTotTribSN === undefined ? '' : String(e.pTotTribSN).replace('.', ',');
+  }
+  if (!e && document.activeElement?.form !== fe && !fe.serie.value) fe.serie.value = '1'; // empresa ainda não cadastrada: série própria do app
+  const elRo = $('regimeObservado');
+  elRo.hidden = !ro;
+  if (ro) elRo.replaceChildren(`Na nota mais recente lida da Receita (nº ${ro.daNota}): ${ro.pTotTribSN === null ? 'sem % informado' : pct(ro.pTotTribSN) + ' de tributos'}, Simples ${ro.opSimpNac}, apuração ${ro.regApTribSN ?? 'não informada'}, regime especial ${ro.regEspTrib}.`,
+    h('button', { type: 'button', class: 'mini', onclick: () => { fe.opSimpNac.value = ro.opSimpNac === '2' ? '2' : '3'; if (ro.regApTribSN) fe.regApTribSN.value = ro.regApTribSN; fe.regEspTrib.value = ro.regEspTrib; if (ro.pTotTribSN !== null) fe.pTotTribSN.value = String(ro.pTotTribSN).replace('.', ','); } }, 'Preencher com estes valores'));
+  const binNode = comandoNode === 'node' ? 'node' : comandoNode.slice(1, -1);
+  $('mcpTrecho').textContent = JSON.stringify({ nfse: { command: binNode, args: [nativo(junta(pasta, 'src/mcp.ts'))] } }, null, 2).slice(2, -2).replace(/^  /gm, '');
+  if (REPO_URL && EDICAO !== 'pessoal') { $('dtContato').hidden = false; $('ddContato').hidden = false; $('linkIssues').href = `${REPO_URL}/issues`; $('linkIssues').textContent = `${REPO_URL.replace('https://', '')}/issues`; }
+  $('motorPasta').textContent = modoDemo ? 'demonstração: sem motor instalado' : pasta;
+  $('motorVersao').textContent = `${dados.versaoMotor} · Node ${comandoNode === 'node' ? 'do sistema' : 'próprio do app (' + NODE_PRIVADO + ')'}`;
+}
+
+// ─── Emissão em três passos ──────────────────────────────────────────────────
+let passo = 1;
+let rascunho = null;   // { origem, modeloId }
+
+function irPasso(n) {
+  passo = n;
+  for (const i of [1, 2, 3, 4]) $('passo' + i).hidden = i !== n;
+  $('passos').replaceChildren(...['Para quem', 'O quê e quanto', 'Conferir e emitir'].map((nome, i) =>
+    h('li', { class: n === 4 || i + 1 < n ? 'pronto' : i + 1 === n ? 'atual' : '', 'aria-current': i + 1 === n ? 'step' : false }, h('span', { class: 'bola' }, String(i + 1)), nome)));
+}
+
+/** Abre o passo 2 com uma base: cliente, modelo, nota copiada ou em branco. */
+function comecar(base) {
+  rascunho = { origem: base.origem, modeloId: base.modeloId };
+  const f = $('formNota'), t = base.tomador ?? {}, s = base.servico ?? {}, e = t.endereco ?? {};
+  f.documento.value = t.documento ?? ''; f.nome.value = t.nome ?? ''; f.email.value = t.email ?? '';
+  f.cTribNac.value = s.cTribNac ?? ''; f.cNBS.value = s.cNBS ?? ''; f.descricao.value = s.descricao ?? '';
+  for (const k of ['cep', 'codMunicipio', 'logradouro', 'numero', 'bairro']) f[k].value = e[k] ?? '';
+  f.valor.value = valorCampo(base.valor);
+  f.competencia.value = dados.estado.hoje; f.competencia.max = dados.estado.hoje;
+  $('salvarComoModelo').checked = false;
+  $('salvarComoModelo').closest('label').hidden = Boolean(base.modeloId);
+  $('origemLinha').textContent = base.emBranco ? 'Nota em branco: informe o tomador e o serviço.' : `Veio preenchido de: ${base.origem}. Mude só o que for diferente nesta nota.`;
+  abrirCamposTomador(Boolean(base.emBranco));
+  $('erroPasso2').replaceChildren();
+  desenharResumoTomador();
+  irPasso(2); mostrar('emitir');
+  (base.valor ? f.descricao : f.valor).focus();
+}
+const emBranco = () => comecar({ origem: 'nota em branco', emBranco: true });
+
+function abrirCamposTomador(aberto) {
+  $('camposTomador').hidden = !aberto;
+  $('alternarTomador').setAttribute('aria-expanded', String(aberto));
+  $('alternarTomador').textContent = aberto ? 'Ocultar tomador e serviço' : 'Alterar tomador e serviço';
+}
+function desenharResumoTomador() {
+  const f = $('formNota');
+  const par = (rotulo, valor, mono) => h('div', {}, h('small', {}, rotulo), h('span', { class: mono ? 'mono' : '', style: mono ? '' : 'font-weight:600' }, valor || 'a informar'));
+  $('resumoTomador').replaceChildren(par('Tomador', f.nome.value), par('Documento', f.documento.value, true), par('Serviço', [f.cTribNac.value, f.cNBS.value ? 'NBS ' + f.cNBS.value : ''].filter(Boolean).join(' · '), true));
+}
+
+function lerPedido() {
+  const f = $('formNota');
+  return {
+    modeloId: rascunho?.modeloId || undefined,
+    tomador: { documento: f.documento.value, nome: f.nome.value, email: f.email.value,
+      endereco: { cep: f.cep.value, codMunicipio: f.codMunicipio.value, logradouro: f.logradouro.value, numero: f.numero.value, bairro: f.bairro.value } },
+    servico: { cTribNac: f.cTribNac.value, cNBS: f.cNBS.value, descricao: f.descricao.value },
+    valor: num(f.valor.value),
+    competencia: f.competencia.value,
+  };
+}
+
+$('formNota').addEventListener('input', desenharResumoTomador);
+$('formNota').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  $('erroPasso2').replaceChildren();
+  const pedido = lerPedido();
+  try {
+    const p = await motor('previa', { ambiente: amb(), pedido }, 'Conferindo a nota…');
+    previaAtual = p; pedidoDaPrevia = pedido;
+    desenharConferencia();
+    irPasso(3);
+  } catch (e) {
+    $('erroPasso2').replaceChildren(h('div', { class: 'faixa perigo' }, e.message));
+    if (/tomador|Documento|Tributação|NBS|Endereço/i.test(e.message)) abrirCamposTomador(true);
+  }
+});
+
+function desenharConferencia() {
+  const p = previaAtual, r = p.resumo, producao = p.ambiente === 'producao';
+  const campo = producao ? h('input', { placeholder: 'Digite EMITIR para liberar o botão', style: 'max-width:300px', autocomplete: 'off', 'aria-label': 'Confirmação' }) : null;
+  const botao = h('button', { class: 'primario grande', disabled: producao, onclick: emitirNota }, `Emitir nota de ${brl(r.valor)}`);
+  if (campo) campo.addEventListener('input', () => { botao.disabled = campo.value.trim() !== 'EMITIR'; });
+  colocar($('conferencia'),
+    h('h2', { style: 'font-size:19px;margin-bottom:4px' }, 'Confira antes de enviar'),
+    h('p', { class: 'suave', style: 'margin:0 0 14px;font-size:15px' }, 'Até aqui nada foi para a Receita.'),
+    h('div', { class: 'faixa ' + (producao ? 'perigo' : 'ok'), style: 'font-weight:600;margin-bottom:14px' }, producao ? 'Ambiente: Produção. Esta nota é real.' : `Ambiente: ${p.ambienteNome}.`),
+    h('dl', { style: 'gap:8px 20px' },
+      h('dt', {}, 'Tomador'), h('dd', { style: 'font-weight:600' }, r.tomador),
+      h('dt', {}, 'Serviço'), h('dd', { class: 'mono' }, r.servico),
+      h('dt', {}, 'Descrição'), h('dd', { style: 'white-space:pre-wrap' }, r.descricao),
+      h('dt', {}, 'Competência'), h('dd', {}, dataBr(r.competencia)),
+      h('dt', {}, 'Valor'), h('dd', { class: 'mono', style: 'font-size:20px;font-weight:500' }, brl(r.valor)),
+      r.pTotTribSN !== null ? [h('dt', {}, 'Tributos aprox.'), h('dd', {}, pct(r.pTotTribSN) + ' (Simples)')] : [],
+      h('dt', {}, 'DPS'), h('dd', {}, `série ${p.serie}, número previsto ${p.numeroPrevisto}, leiaute ${p.layout}`)),
+    h('ul', { class: 'faixa ok', style: 'list-style:none;margin:14px 0 0;display:grid;gap:3px' },
+      h('li', {}, 'Dados válidos no esquema oficial da Receita'),
+      p.ambiente === 'simulado' ? null : h('li', {}, 'Assinatura com o certificado testada'),
+      p.duplicada ? null : h('li', {}, 'Nenhuma outra nota igual nesta competência')),
+    p.avisos.map((a) => h('div', { class: 'faixa alerta', style: 'margin-top:8px' }, a)),
+    h('details', { style: 'margin-top:10px' }, h('summary', { class: 'suave', style: 'cursor:pointer' }, 'Ver o XML da DPS (antes da assinatura)'), h('pre', {}, p.xml)),
+    campo ? h('div', { style: 'margin-top:14px' }, campo) : null,
+    h('div', { class: 'linha', style: 'margin-top:16px;justify-content:space-between' }, h('button', { onclick: () => irPasso(2) }, 'Voltar e corrigir'), botao));
+}
+
+async function emitirNota() {
+  const p = previaAtual, pedido = pedidoDaPrevia; if (!p) return;
+  if (p.duplicada) {
+    const ok = await dialogo('Nota repetida no mês', h('p', { style: 'margin:0' }, 'Já existe nota para este tomador nesta competência. Emitir assim mesmo cria uma segunda.'), [{ texto: 'Voltar', valor: false }, { texto: 'Emitir mesmo assim', valor: true, classe: 'perigo' }]);
+    if (!ok) return;
+  }
+  previaAtual = null;
+  $('conferencia').replaceChildren(h('div', { class: 'faixa alerta' }, 'Enviando…'));
+  let conteudo;
+  try {
+    const nota = await motor('emitir', { ambiente: p.ambiente, pedido, confere: p.confere, permitirDuplicada: p.duplicada }, 'Enviando a nota…');
+    let modeloSalvo = '';
+    if (nota.status === 'autorizada' && $('salvarComoModelo').checked && !rascunho?.modeloId) {
+      const m = await motor('salvarModelo', { modelo: { ...pedido, nome: `${pedido.tomador.nome.slice(0, 40)} · mensal`, recorrencia: 'mensal' } }, 'Guardando o modelo…').catch(() => null);
+      if (m) modeloSalvo = ` O modelo "${m.nome}" foi guardado e entra na lista do que falta emitir a cada mês.`;
+    }
+    conteudo = nota.status === 'autorizada' ? [
+      h('span', { class: 'chip ok', style: 'font-weight:600' }, p.ambiente === 'producao' ? 'Autorizada pela Receita' : `Autorizada · ${p.ambienteNome}`),
+      h('h2', { style: 'font-size:22px;margin:10px 0 4px' }, `NFS-e nº ${nota.numeroNfse ?? '?'} para ${nota.tomadorNome}`),
+      h('p', { class: 'suave', style: 'margin:0 0 6px;font-size:15px' }, `${brl(nota.valor)} · competência ${dataBr(nota.competencia)}.${modeloSalvo}`),
+      h('p', { class: 'mono suave', style: 'margin:0 0 16px' }, `Chave ${nota.chaveAcesso}`),
+      h('div', { class: 'linha' },
+        nota.ambiente !== 'simulado' ? h('button', { class: 'primario', onclick: () => abrirArquivo(nota, 'pdf') }, 'Abrir o PDF') : null,
+        h('button', { onclick: () => abrirArquivo(nota, 'xml') }, 'Mostrar o XML'),
+        h('button', { class: 'elo', onclick: () => irPasso(1) }, 'Emitir outra'))]
+    : [h('div', { class: 'faixa ' + (nota.status === 'pendente' ? 'alerta' : 'perigo') }, nota.status === 'pendente' ? `A nota ficou pendente e será reenviada: ${nota.mensagem} Não emita de novo.` : `A nota não foi emitida: ${nota.mensagem}`),
+       h('div', { class: 'linha', style: 'margin-top:14px' }, nota.status === 'pendente' ? h('button', { 'data-vista': 'notas' }, 'Ver em Notas e clientes') : h('button', { onclick: () => irPasso(2) }, 'Voltar e corrigir'))];
+  } catch (e) {
+    conteudo = [h('div', { class: 'faixa perigo' }, e.message), h('div', { class: 'linha', style: 'margin-top:14px' }, h('button', { onclick: () => irPasso(2) }, 'Voltar e corrigir'))];
+  }
+  await atualizar().catch(() => undefined);
+  colocar($('resultado'), conteudo);
+  irPasso(4);
+}
+
+// ─── Ações sobre notas ───────────────────────────────────────────────────────
+function copiarNota(n) {
+  if (!n.tomador) return avisar('Cópia', 'Esta nota não tem tomador identificado. Comece em branco.');
+  comecar({ origem: `cópia da NFS-e nº ${n.numero}, de ${dataBr(n.competencia)}${n.cancelada ? ' (nota cancelada)' : ''}`, tomador: n.tomador, servico: n.servico, valor: n.valor,
+    modeloId: dados.modelos.find((m) => m.tomador.documento === n.tomador.documento)?.id });
+}
+async function arquivoHistorico(n, tipo) {
+  try {
+    const { caminho } = await motor('arquivoNota', { ref: n.chave, tipo }, 'Preparando o arquivo…');
+    if (tipo === 'pdf') await desktop.shell.openPath(caminho); else await desktop.shell.showItemInFolder(caminho);
+  } catch (e) { avisar('Arquivo', e.message); }
+}
+async function abrirArquivo(n, tipo) {
+  try {
+    const { caminho } = await motor('arquivo', { id: n.id, tipo }, 'Preparando o arquivo…');
+    if (tipo === 'pdf') await desktop.shell.openPath(caminho); else await desktop.shell.showItemInFolder(caminho);
+  } catch (e) { avisar('Arquivo', e.message); }
+}
+async function pedirCancelamento(titulo, resumo) {
+  const motivo = h('select', { 'aria-label': 'Motivo' }, h('option', { value: '1' }, 'Erro na emissão'), h('option', { value: '2' }, 'Serviço não prestado'), h('option', { value: '9' }, 'Outros'));
+  const texto = h('textarea', { placeholder: 'Justificativa (15 a 255 caracteres)', style: 'margin-top:8px', 'aria-label': 'Justificativa' });
+  const ok = await dialogo(titulo, [h('p', { style: 'margin:0 0 8px' }, `${resumo}. O cancelamento é registrado na Receita e não pode ser desfeito.`), motivo, texto],
+    [{ texto: 'Voltar', valor: false }, { texto: 'Cancelar a nota', valor: true, classe: 'perigo' }]);
+  return ok ? { cMotivo: motivo.value, xMotivo: texto.value } : null;
+}
+async function cancelarNota(n) {
+  const c = await pedirCancelamento(`Cancelar NFS-e nº ${n.numeroNfse ?? ''}`, `${n.tomadorNome} · ${brl(n.valor)}`);
+  if (c) await acao(() => motor('cancelar', { id: n.id, ...c }, 'Cancelando na Receita…'), 'Cancelamento não realizado');
+}
+async function cancelarHistorico(n) {
+  const c = await pedirCancelamento(`Cancelar NFS-e nº ${n.numero}`, `${n.tomador?.nome ?? 'Sem tomador'} · ${brl(n.valor)} · nota real`);
+  if (c) await acao(() => motor('cancelarChave', { ref: n.chave, ...c }, 'Cancelando na Receita…'), 'Cancelamento não realizado');
+}
+async function excluirModelo(m) {
+  if (!(await dialogo('Excluir modelo', h('p', { style: 'margin:0' }, `Excluir "${m.nome}"? As notas já emitidas ficam.`), [{ texto: 'Voltar', valor: false }, { texto: 'Excluir', valor: true, classe: 'perigo' }]))) return;
+  await acao(() => motor('excluirModelo', { id: m.id }), 'Modelo');
+}
+const lerReceita = () => acao(async () => {
+  const r = await motor('sincronizar', {}, 'Lendo notas na Receita. O servidor dela costuma demorar para aceitar a conexão; o app tenta de novo sozinho, por até alguns minutos…', 900000);
+  if (r.aviso) return avisar('Leitura em dia', r.aviso);
+  await avisar('Leitura concluída', `${r.novas} nota(s) nova(s), ${r.canceladas} cancelamento(s), ${r.recebidas} nota(s) recebida(s) de fornecedores${r.ilegiveis ? `, ${r.ilegiveis} que não consegui ler` : ''}.\nTotal no histórico: ${r.total}.` + (r.completo ? '' : '\nHá mais documentos na Receita: clique em "Ler notas da Receita" de novo para continuar.') + (r.tentativas > 2 ? `\nA Receita demorou a responder: foram ${r.tentativas} tentativas.` : ''));
+}, 'Leitura do histórico');
+
+/** Seletor de arquivo: navega pelas pastas do computador e devolve o caminho escolhido (ou null). */
+async function escolherArquivo({ titulo, extensoes, inicio }) {
+  if (modoDemo) throw new Error('Na demonstração não há acesso aos seus arquivos. No app instalado, este botão abre um seletor para escolher o certificado.');
+  const dlg = $('dlgArq'), home = junta(await desktop.os.homedir());
+  const ehAlvo = (n) => extensoes.some((e) => n.toLowerCase().endsWith(e));
+  const porNome = (a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true });
+  return new Promise((resolver) => {
+    let atual = inicio || home, aberto = true;
+    const fechar = (v) => { aberto = false; dlg.close(); resolver(v); };
+    const campo = h('input', { class: 'mono', 'aria-label': 'Pasta atual', style: 'flex:1' });
+    const lista = h('div', { class: 'lista-arq' });
+    const achados = h('div', {});
+    const linha = (tipo, texto, aoClicar, forte) => h('button', { type: 'button', onclick: aoClicar }, h('span', { class: 'tipo' }, tipo), forte ? h('strong', { style: 'font-weight:600' }, texto) : texto);
+
+    async function abrir(caminho) {
+      atual = junta(caminho); campo.value = nativo(atual);
+      lista.replaceChildren(h('div', { class: 'suave', style: 'padding:8px 10px' }, 'Lendo…'));
+      const acima = linha('↑', 'Pasta acima', () => abrir(pai(atual)));
+      try {
+        const itens = (await desktop.fs.readdir(atual)).filter((i) => !/^[.$]/.test(i.name));
+        const arquivos = itens.filter((i) => i.isFile && ehAlvo(i.name)).sort(porNome);
+        const pastas = itens.filter((i) => i.isDirectory).sort(porNome);
+        lista.replaceChildren(acima,
+          ...arquivos.map((a) => linha('cert', a.name, () => fechar(junta(atual, a.name)), true)),
+          ...pastas.map((d) => linha('pasta', d.name, () => abrir(junta(atual, d.name)))),
+          ...(!arquivos.length && !pastas.length ? [h('div', { class: 'suave', style: 'padding:8px 10px' }, 'Nada para mostrar nesta pasta.')] : []));
+      } catch (e) {
+        lista.replaceChildren(acima, h('div', { class: 'faixa perigo', style: 'margin:8px' }, `Não consegui abrir esta pasta: ${e.message}`));
+      }
+    }
+
+    // Varredura limitada das pastas do usuário atrás de certificados.
+    async function procurar(botao) {
+      botao.disabled = true;
+      const ignorar = /^(node_modules|appdata|library|application data|windows|program files.*|\.|\$)/i;
+      const fila = [[home, 0]], vistos = new Set();
+      let lidas = 0, total = 0;
+      achados.replaceChildren(h('div', { class: 'suave', style: 'margin-top:8px' }, 'Procurando…'));
+      const caixa = h('div', { class: 'lista-arq' });
+      while (fila.length && lidas < 600 && aberto) {
+        const [dir, prof] = fila.shift();
+        let itens = [];
+        try { itens = await desktop.fs.readdir(dir); lidas++; } catch { continue; }
+        for (const i of itens) {
+          const caminho = junta(dir, i.name);
+          if (i.isFile && ehAlvo(i.name) && !vistos.has(caminho)) { vistos.add(caminho); total++; caixa.append(linha('cert', nativo(caminho), () => fechar(caminho), true)); }
+          else if (i.isDirectory && prof < 4 && !ignorar.test(i.name)) fila.push([caminho, prof + 1]);
+        }
+        achados.replaceChildren(h('div', { class: 'suave', style: 'margin-top:8px' }, `Procurando… ${lidas} pastas lidas, ${total} certificado(s).`), ...(total ? [caixa] : []));
+      }
+      achados.replaceChildren(h('div', { class: 'suave', style: 'margin-top:8px' }, total ? `${total} certificado(s) encontrado(s) nas suas pastas:` : `Nenhum .pfx ou .p12 encontrado em ${lidas} pastas. Navegue até ele acima.`), ...(total ? [caixa] : []));
+      botao.disabled = false;
+    }
+
+    const atalho = (nome, caminho) => h('button', { type: 'button', class: 'mini', onclick: () => abrir(caminho) }, nome);
+    const buscar = h('button', { type: 'button', class: 'mini' }, 'Procurar certificados nas minhas pastas');
+    buscar.addEventListener('click', () => procurar(buscar));
+    campo.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); abrir(campo.value.trim()); } });
+    $('dlgArqCorpo').replaceChildren(
+      h('h3', {}, titulo),
+      h('div', { class: 'linha', style: 'margin-bottom:8px' }, atalho('Início', home), atalho('Documentos', junta(home, 'Documents')), atalho('Downloads', junta(home, 'Downloads')), atalho('Área de trabalho', junta(home, 'Desktop')), h('span', { class: 'espaco' }), buscar),
+      h('div', { class: 'linha', style: 'flex-wrap:nowrap' }, campo, h('button', { type: 'button', onclick: () => abrir(campo.value.trim()) }, 'Ir')),
+      lista, achados,
+      h('div', { class: 'linha', style: 'margin-top:14px;justify-content:flex-end' }, h('span', { class: 'suave' }, `Mostrando pastas e arquivos ${extensoes.join(', ')}.`), h('span', { class: 'espaco' }), h('button', { type: 'button', onclick: () => fechar(null) }, 'Cancelar')));
+    dlg.oncancel = () => { aberto = false; resolver(null); };
+    dlg.showModal();
+    abrir(atual);
+  });
+}
+
+// ─── Eventos ─────────────────────────────────────────────────────────────────
+$('ambiente').addEventListener('change', () => { guardar('nfse.ambiente', $('ambiente').value); previaAtual = null; irPasso(passo > 2 ? 2 : passo); atualizar().catch((e) => avisar('Leitura', e.message)); });
+window.addEventListener('hashchange', () => { if (!$('telaApp').hidden) mostrar(location.hash.slice(1)); });
+$('notaEmBranco').addEventListener('click', emBranco);
+$('notaEmBrancoInicio').addEventListener('click', emBranco);
+$('voltar1').addEventListener('click', () => irPasso(1));
+$('alternarTomador').addEventListener('click', () => abrirCamposTomador($('camposTomador').hidden));
+$('copiarNumero').addEventListener('click', async () => {
+  const ref = $('numCopia').value.trim();
+  if (!ref) return avisar('Cópia', 'Informe o número da nota.');
+  try { copiarNota(await motor('notaDoHistorico', { ref }, 'Procurando a nota…')); } catch (e) { avisar('Cópia', e.message); }
+});
+$('numCopia').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); $('copiarNumero').click(); } });
+
+let esperaBusca = 0;
+$('buscaNotas').addEventListener('input', () => {
+  clearTimeout(esperaBusca);
+  esperaBusca = setTimeout(async () => {
+    const busca = $('buscaNotas').value.trim();
+    if (!busca) return desenharHistorico(dados.historico.ultimas);
+    try { desenharHistorico((await motor('buscarNotas', { busca, limite: 60 }, 'Procurando…')).notas); } catch (e) { avisar('Busca', e.message); }
+  }, 350);
+});
+$('sincronizar').addEventListener('click', lerReceita);
+$('reenviar').addEventListener('click', () => acao(async () => {
+  const r = await motor('reenviar', { ambiente: amb() }, 'Reenviando…');
+  await avisar('Reenvio', `Resolvidas: ${r.resolvidas} · ainda pendentes: ${r.aindaPendentes} · falhas definitivas: ${r.falhas}`);
+}, 'Reenvio'));
+
+$('formRotina').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = ev.target, msg = $('rotinaMsg'), e = dados.estado.empresa;
+  if (!e) { msg.textContent = 'Cadastre a empresa em Ajustes primeiro.'; return; }
+  try {
+    await motor('salvarEmpresa', { empresa: { ...e, metaMensal: f.metaMensal.value.trim() ? num(f.metaMensal.value) : null, rbt12Manual: f.rbt12Manual.value.trim() ? num(f.rbt12Manual.value) : null } }, 'Salvando…');
+    document.activeElement?.blur();
+    await atualizar(); msg.textContent = 'Salvo.'; setTimeout(() => { msg.textContent = ''; }, 2500);
+  } catch (err) { msg.textContent = err.message; }
+});
+
+$('formConfig').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = ev.target, msg = $('configMsg');
+  if (f.permitirProducao.checked && !dados.config.permitirProducao) {
+    const ok = await dialogo('Liberar Produção', h('p', { style: 'margin:0' }, 'Com a Produção liberada, o app passa a poder emitir notas reais. Cada nota ainda pede que você digite EMITIR. Libere só depois de uma emissão bem-sucedida na Produção Restrita.'),
+      [{ texto: 'Voltar', valor: false }, { texto: 'Liberar', valor: true, classe: 'perigo' }]);
+    if (!ok) { f.permitirProducao.checked = false; return; }
+  }
+  try {
+    await motor('salvarConfig', { config: { pfxPath: f.pfxPath.value, pfxSenha: f.pfxSenha.value, permitirProducao: f.permitirProducao.checked, layoutProducao: f.layoutProducao.value } }, 'Salvando…');
+    f.pfxSenha.value = ''; f.pfxSenha.blur();
+    await atualizar();
+    const c = dados.estado.certificado;
+    msg.textContent = c.ok ? `Salvo. Certificado de ${c.titular}.` : `Salvo, mas: ${c.erro}`;
+  } catch (e) { msg.textContent = e.message; }
+});
+
+$('formEmpresa').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const f = ev.target, msg = $('empresaMsg'), atual = dados.estado.empresa ?? {};
+  try {
+    await motor('salvarEmpresa', { empresa: {
+      cnpj: f.cnpj.value, razaoSocial: f.razaoSocial.value, codMunicipio: f.codMunicipio.value, email: f.email.value, serie: f.serie.value,
+      regime: { opSimpNac: f.opSimpNac.value, regApTribSN: f.regApTribSN.value, regEspTrib: f.regEspTrib.value },
+      pTotTribSN: f.pTotTribSN.value.trim() === '' ? null : Number(f.pTotTribSN.value.replace(',', '.')),
+      rbt12Manual: atual.rbt12Manual ?? null, metaMensal: atual.metaMensal ?? null } }, 'Salvando…');
+    document.activeElement?.blur();
+    await atualizar(); msg.textContent = 'Salvo.'; setTimeout(() => { msg.textContent = ''; }, 2500);
+  } catch (e) { msg.textContent = e.message; }
+});
+$('copiarMcp').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('mcpTrecho').textContent); $('mcpMsg').textContent = 'Copiado.'; }
+  catch { $('mcpMsg').textContent = 'Não consegui copiar. Selecione o texto acima e copie.'; }
+  setTimeout(() => { $('mcpMsg').textContent = ''; }, 3000);
+});
+$('escolherPfx').addEventListener('click', async () => {
+  const atual = $('cPfx').value.trim();
+  const escolhido = await escolherArquivo({ titulo: 'Escolher o certificado', extensoes: ['.pfx', '.p12'], inicio: atual ? pai(atual) : '' }).catch((e) => { avisar('Seletor de arquivos', e.message); return null; });
+  if (escolhido) { $('cPfx').value = nativo(escolhido); $('cSenha').focus(); }
+});
+$('abrirPasta').addEventListener('click', () => modoDemo ? avisar('Pasta', 'Na demonstração não há motor instalado.') : desktop.shell.showItemInFolder(junta(pasta, 'package.json')).catch((e) => avisar('Pasta', e.message)));
+
+// ─── Partida ─────────────────────────────────────────────────────────────────
+function desenharIcone() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#0a5f86'; g.beginPath(); g.roundRect(0, 0, 256, 256, 56); g.fill();
+  g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(62, 44, 132, 168, 12); g.fill();
+  g.fillStyle = '#0a5f86';
+  for (const [y, w] of [[78, 96], [104, 96], [130, 60]]) g.fillRect(80, y, w, 12);
+  g.font = '600 40px "IBM Plex Sans", "Segoe UI", sans-serif'; g.textAlign = 'center'; g.fillText('NFS', 128, 194);
+  return c.toDataURL('image/png');
+}
+
+async function iniciar() {
+  try {
+    if (EDICAO === 'vitrine') return await abrirDemonstracao();
+    if (!desktop) {
+      $('entradaMsg').textContent = 'Abrindo…';
+      desktop = window.claude?.use ? await Promise.race([window.claude.use('desktop'), espera(75000).then(() => null)]) : null;
+    }
+    if (!desktop?.fs) return await (EDICAO === 'publica' && DEMO ? abrirDemonstracao() : telaFora());
+    desktop.app.dock.setIcon(desenharIcone()).catch(() => undefined);
+    const permissao = await desktop.permissions.state('full-access');
+    if (permissao !== 'granted') return telaPermissao(permissao);
+    if (!pasta) pasta = guardado('nfse.pasta') || junta(await desktop.os.homedir(), PASTA_PADRAO);
+    const sit = await situacaoMotor();
+    if (!sit.pronto) return telaInstalacao(sit);
+    await abrirApp();
+  } catch (e) {
+    entrada(paragrafo(`Não consegui abrir: ${e.message}`, 'faixa perigo'), h('button', { onclick: iniciar }, 'Tentar de novo'));
+  }
+}
+iniciar();
+</script>
+</body>
+</html>

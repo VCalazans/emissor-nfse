@@ -1,0 +1,28 @@
+{
+  "name": "nfse-local",
+  "version": "0.5.3",
+  "description": "Motor local do Emissor NFS-e aberto: emite NFS-e no padrão nacional (API Sefin Nacional) com certificado A1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "cli": "node src/cli.ts",
+    "rpc": "node src/rpc.ts",
+    "mcp": "node src/mcp.ts",
+    "typecheck": "tsc --noEmit",
+    "cert:teste": "node scripts/gerar-certificado-teste.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "open-nfse": "0.12.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "node-forge": "1.4.4",
+    "typescript": "5.9.3"
+  },
+  "license": "MIT"
+}
