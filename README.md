@@ -32,7 +32,7 @@ O app valida cada linha, mostra a lista inteira e só envia depois de você conf
 
 ## Estado desta versão
 
-Versão 0.6.1. Foi testada com um ambiente simulado e com uma ponte que imita o app de desktop: instalação do zero, emissão simulada, leitura com falhas de conexão e empresa em branco.
+Versão 0.6.2. Foi testada com um ambiente simulado e com uma ponte que imita o app de desktop: instalação do zero, emissão simulada, leitura com falhas de conexão e empresa em branco.
 
 Ainda falta validação ampla contra a Receita. Antes de emitir nota real, cada pessoa deve emitir uma nota na Produção Restrita, que não tem valor fiscal. A Produção vem bloqueada por isso.
 
@@ -54,13 +54,13 @@ Você precisa de:
 5. No app, instale o motor e cadastre a empresa e o certificado. Comece pelo ambiente Simulado.
 
 ```text
-Instale para mim o app "Emissor NFS-e aberto", versão v0.6.1. Ele é de código aberto: https://github.com/VCalazans/emissor-nfse
+Instale para mim o app "Emissor NFS-e aberto", versão v0.6.2. Ele é de código aberto: https://github.com/VCalazans/emissor-nfse
 
-1. Baixe este arquivo, sem alterar nada: https://raw.githubusercontent.com/VCalazans/emissor-nfse/v0.6.1/dist/emissor-nfse.html
-2. Confira o SHA-256 do arquivo baixado. Tem que ser c2ef7f6dcf882233657e348d5e38936d545a156c2bf22eef34997eaae5796c2c. Se for diferente, pare e me avise.
+1. Baixe este arquivo, sem alterar nada: https://raw.githubusercontent.com/VCalazans/emissor-nfse/v0.6.2/dist/emissor-nfse.html
+2. Confira o SHA-256 do arquivo baixado. Tem que ser 817dbcfe330e94153259a2cea6cbba5e29c7b0865fc774c3459adc749fff1c20. Se for diferente, pare e me avise.
 3. Publique o arquivo como um artefato HTML meu, a partir do arquivo em disco e sem reescrever o conteúdo, com o título "Emissor NFS-e aberto". Declare nele a capacidade "desktop", sem configurações, e deixe o artefato privado.
 4. Depois me diga para abrir o artefato no app Claude para desktop, escolher "Instalar como app" e conceder o acesso ao computador. Esses cliques são meus.
-5. Em seguida me acompanhe na configuração, um passo de cada vez, esperando eu confirmar: instalar o motor pela tela do app (ele baixa o Node.js próprio se precisar), cadastrar a empresa, escolher o certificado, ler as notas da Receita e emitir uma nota de teste na Produção Restrita. Use como guia o arquivo skill/emissor-nfse/SKILL.md do mesmo repositório, na mesma versão. Se algo falhar, peça a mensagem que o app mostra.
+5. Em seguida me acompanhe na configuração, um passo de cada vez, esperando eu confirmar: instalar o motor pela tela do app (ele baixa o Node.js próprio se precisar), cadastrar a empresa, escolher o certificado, ler as notas da Receita e emitir uma nota de teste na Produção Restrita. Por fim, se eu quiser emitir pela conversa, me diga para clicar em "Ligar no Claude desktop", nos Ajustes do app, e depois fechar e abrir o Claude: o próprio app grava a ligação, você não edita a configuração do Claude por mim. Use como guia o arquivo skill/emissor-nfse/SKILL.md do mesmo repositório, na mesma versão. Se algo falhar, peça a mensagem que o app mostra.
 
 Regras: nunca me peça a senha nem o arquivo do certificado na conversa, eu digito a senha só dentro do app. Toda nota passa por prévia e pela minha confirmação antes de ser emitida.
 
@@ -84,13 +84,13 @@ A skill `dist/emissor-nfse.skill` faz a mesma instalação e ainda orienta o Cla
 Para quem prefere terminal:
 
 ```bash
-git clone --branch v0.6.1 https://github.com/VCalazans/emissor-nfse
+git clone --branch v0.6.2 https://github.com/VCalazans/emissor-nfse
 cd emissor-nfse/motor
 npm ci --omit=dev
 node src/cli.ts status
 ```
 
-Exige Node.js 22.19 ou mais novo. Registre `motor/src/mcp.ts` como servidor MCP do Claude desktop (comando `node`, argumento com o caminho completo do arquivo). O caminho e a senha do certificado ficam em `motor/config-local.json`, que você cria e que nunca entra no repositório.
+Exige Node.js 22.19 ou mais novo. Registre `motor/src/mcp.ts` como servidor MCP do Claude desktop: em `claude_desktop_config.json`, dentro de `mcpServers`, uma entrada `nfse` com o comando `node` e o caminho completo do arquivo como argumento. No Windows com o Claude instalado como pacote, o arquivo que vale fica em `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude\`. Quem usa o app não precisa disso: o botão "Ligar no Claude desktop", nos Ajustes, grava a entrada. O caminho e a senha do certificado ficam em `motor/config-local.json`, que você cria e que nunca entra no repositório.
 
 ## Segurança
 

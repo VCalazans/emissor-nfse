@@ -1,5 +1,20 @@
 # Mudanças
 
+## 0.6.2
+
+Ligação com o Claude desktop em um clique.
+
+- Ajustes ganhou o botão "Ligar no Claude desktop": o app grava a entrada `nfse` na configuração do Claude, guarda antes uma cópia `.bak` e não mexe nos outros servidores. Não é mais preciso colar trecho em arquivo.
+- O cartão mostra o estado da ligação: ligado, não ligado ou ligado a outro motor. Dá para desligar e para trocar a ligação para este motor.
+- Depois de gravar, o app sobe o servidor do mesmo jeito que o Claude vai subir e mostra a versão e a quantidade de ferramentas. "Testar o servidor" repete isso sem gravar nada.
+- No Windows, a entrada vai também no arquivo de dentro da pasta do pacote do Claude, que é o que ele lê quando instalado como pacote. O botão Edit Config do Claude pode abrir outro arquivo.
+- Quando o motor usa o Node.js do sistema, a entrada leva o caminho completo dele, porque o Claude nem sempre enxerga o mesmo PATH do terminal.
+- O caminho manual continua em "Fazer à mão", agora com o caminho certo do arquivo.
+- O pedido de instalação passa a citar o botão.
+- O motor não mudou em relação à 0.6.1, além do número da versão.
+
+Limites: a gravação foi testada com uma ponte que imita o app de desktop, de ponta a ponta no Linux e com caminhos simulados de Windows (com e sem o Claude instalado como pacote) e de macOS. Ainda não foi testada em um Claude desktop de verdade.
+
 ## 0.6.1
 
 Emissão em lote.

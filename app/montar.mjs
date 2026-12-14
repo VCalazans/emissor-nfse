@@ -25,7 +25,7 @@ Esta pasta é mantida pelo app "${NOME}" do Claude. O app grava aqui o código d
 - \`data/\` guarda empresa, modelos, notas, XML e PDF. Faça backup dela.
 - \`config-local.json\` guarda o caminho e a senha do certificado. Não compartilhe.
 - \`src/\` e \`package*.json\` são reescritos quando o app atualiza o motor.
-- \`src/mcp.ts\` é o servidor MCP: registrado no Claude desktop, deixa emitir e consultar notas por conversa.
+- \`src/mcp.ts\` é o servidor MCP: ligado ao Claude desktop pelo botão dos Ajustes, deixa emitir e consultar notas por conversa.
 
 Uso pela linha de comando, sem abrir o app:
 
@@ -83,7 +83,7 @@ if (VITRINE) {
     `2. Confira o SHA-256 do arquivo baixado. Tem que ser ${sha}. Se for diferente, pare e me avise.`,
     `3. Publique o arquivo como um artefato HTML meu, a partir do arquivo em disco e sem reescrever o conteúdo, com o título "${NOME}". Declare nele a capacidade "desktop", sem configurações, e deixe o artefato privado.`,
     '4. Depois me diga para abrir o artefato no app Claude para desktop, escolher "Instalar como app" e conceder o acesso ao computador. Esses cliques são meus.',
-    '5. Em seguida me acompanhe na configuração, um passo de cada vez, esperando eu confirmar: instalar o motor pela tela do app (ele baixa o Node.js próprio se precisar), cadastrar a empresa, escolher o certificado, ler as notas da Receita e emitir uma nota de teste na Produção Restrita. Use como guia o arquivo skill/emissor-nfse/SKILL.md do mesmo repositório, na mesma versão. Se algo falhar, peça a mensagem que o app mostra.',
+    '5. Em seguida me acompanhe na configuração, um passo de cada vez, esperando eu confirmar: instalar o motor pela tela do app (ele baixa o Node.js próprio se precisar), cadastrar a empresa, escolher o certificado, ler as notas da Receita e emitir uma nota de teste na Produção Restrita. Por fim, se eu quiser emitir pela conversa, me diga para clicar em "Ligar no Claude desktop", nos Ajustes do app, e depois fechar e abrir o Claude: o próprio app grava a ligação, você não edita a configuração do Claude por mim. Use como guia o arquivo skill/emissor-nfse/SKILL.md do mesmo repositório, na mesma versão. Se algo falhar, peça a mensagem que o app mostra.',
     '',
     'Regras: nunca me peça a senha nem o arquivo do certificado na conversa, eu digito a senha só dentro do app. Toda nota passa por prévia e pela minha confirmação antes de ser emitida.',
     '',

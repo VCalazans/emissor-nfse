@@ -1,10 +1,10 @@
-Instale para mim o app "Emissor NFS-e aberto", versão v0.6.1. Ele é de código aberto: https://github.com/VCalazans/emissor-nfse
+Instale para mim o app "Emissor NFS-e aberto", versão v0.6.2. Ele é de código aberto: https://github.com/VCalazans/emissor-nfse
 
-1. Baixe este arquivo, sem alterar nada: https://raw.githubusercontent.com/VCalazans/emissor-nfse/v0.6.1/dist/emissor-nfse.html
-2. Confira o SHA-256 do arquivo baixado. Tem que ser c2ef7f6dcf882233657e348d5e38936d545a156c2bf22eef34997eaae5796c2c. Se for diferente, pare e me avise.
+1. Baixe este arquivo, sem alterar nada: https://raw.githubusercontent.com/VCalazans/emissor-nfse/v0.6.2/dist/emissor-nfse.html
+2. Confira o SHA-256 do arquivo baixado. Tem que ser 817dbcfe330e94153259a2cea6cbba5e29c7b0865fc774c3459adc749fff1c20. Se for diferente, pare e me avise.
 3. Publique o arquivo como um artefato HTML meu, a partir do arquivo em disco e sem reescrever o conteúdo, com o título "Emissor NFS-e aberto". Declare nele a capacidade "desktop", sem configurações, e deixe o artefato privado.
 4. Depois me diga para abrir o artefato no app Claude para desktop, escolher "Instalar como app" e conceder o acesso ao computador. Esses cliques são meus.
-5. Em seguida me acompanhe na configuração, um passo de cada vez, esperando eu confirmar: instalar o motor pela tela do app (ele baixa o Node.js próprio se precisar), cadastrar a empresa, escolher o certificado, ler as notas da Receita e emitir uma nota de teste na Produção Restrita. Use como guia o arquivo skill/emissor-nfse/SKILL.md do mesmo repositório, na mesma versão. Se algo falhar, peça a mensagem que o app mostra.
+5. Em seguida me acompanhe na configuração, um passo de cada vez, esperando eu confirmar: instalar o motor pela tela do app (ele baixa o Node.js próprio se precisar), cadastrar a empresa, escolher o certificado, ler as notas da Receita e emitir uma nota de teste na Produção Restrita. Por fim, se eu quiser emitir pela conversa, me diga para clicar em "Ligar no Claude desktop", nos Ajustes do app, e depois fechar e abrir o Claude: o próprio app grava a ligação, você não edita a configuração do Claude por mim. Use como guia o arquivo skill/emissor-nfse/SKILL.md do mesmo repositório, na mesma versão. Se algo falhar, peça a mensagem que o app mostra.
 
 Regras: nunca me peça a senha nem o arquivo do certificado na conversa, eu digito a senha só dentro do app. Toda nota passa por prévia e pela minha confirmação antes de ser emitida.
 

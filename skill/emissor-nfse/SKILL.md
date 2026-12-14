@@ -16,10 +16,10 @@ Versão fixada nesta skill:
 | Item | Valor |
 | --- | --- |
 | Repositório | https://github.com/VCalazans/emissor-nfse |
-| Versão | v0.6.1 |
+| Versão | v0.6.2 |
 | Arquivo do app | `dist/emissor-nfse.html` |
-| SHA-256 do arquivo | `c2ef7f6dcf882233657e348d5e38936d545a156c2bf22eef34997eaae5796c2c` |
-| Endereço direto | https://raw.githubusercontent.com/VCalazans/emissor-nfse/v0.6.1/dist/emissor-nfse.html |
+| SHA-256 do arquivo | `817dbcfe330e94153259a2cea6cbba5e29c7b0865fc774c3459adc749fff1c20` |
+| Endereço direto | https://raw.githubusercontent.com/VCalazans/emissor-nfse/v0.6.2/dist/emissor-nfse.html |
 
 Não é um produto oficial da Receita Federal nem da Anthropic. Os termos estão em `TERMOS.md`, no repositório.
 
@@ -95,7 +95,12 @@ O app abre no ambiente Simulado, que não fala com a Receita.
 
 ### 6. Emissão pela conversa (opcional)
 
-A tela de Ajustes mostra um trecho de configuração pronto. O usuário copia esse trecho para a configuração de servidores MCP do Claude desktop, dentro de `mcpServers`, e reinicia o Claude. Você não edita esse arquivo por ele.
+Na tela de Ajustes, em "Emitir conversando com o Claude", o usuário clica em **Ligar no Claude desktop**. O app grava a entrada `nfse` na configuração do Claude desktop (guarda antes uma cópia `.bak` e não mexe nos outros servidores), sobe o servidor uma vez para testar e mostra o resultado. Depois o usuário fecha o Claude por completo (no Windows, também pelo ícone perto do relógio) e abre de novo.
+
+- O clique é dele. Você não edita a configuração do Claude por ele, nem pelo terminal.
+- O cartão mostra o estado: "ligado", "não ligado" ou "ligado a outro motor" (já existe uma entrada `nfse` de outra instalação; o botão passa a ser "Trocar para este motor").
+- "Desligar" retira a entrada. "Testar o servidor" repete o teste sem gravar nada.
+- "Fazer à mão" mostra o trecho e o caminho certo do arquivo. No Windows, o botão Edit Config do Claude pode abrir um arquivo que ele não lê; vale o caminho que o app mostra.
 
 Depois disso ficam disponíveis as ferramentas `nfse_status`, `nfse_rotina`, `nfse_ler_receita`, `nfse_clientes`, `nfse_notas`, `nfse_previa`, `nfse_emitir`, `nfse_lote_previa`, `nfse_lote_emitir`, `nfse_lote_ver`, `nfse_cancelar`, `nfse_arquivo` e `nfse_salvar_modelo`.
 
@@ -117,7 +122,7 @@ Para quem não pode instalar o app, mas tem Node.js 22.19 ou mais novo e termina
 
 1. O usuário clona o repositório na versão fixada e roda `npm ci --omit=dev` dentro de `motor/`.
 2. Ele cria `motor/config-local.json` com o caminho do certificado e a senha, usando um editor de texto. Você explica o formato (`pfxPath`, `pfxSenha`, `permitirProducao`, `layoutProducao`), mas não escreve nem lê a senha.
-3. Ele registra o servidor na configuração do Claude desktop: comando `node`, argumento com o caminho completo de `motor/src/mcp.ts`.
+3. Ele registra o servidor na configuração do Claude desktop (`claude_desktop_config.json`): dentro de `mcpServers`, uma entrada `nfse` com o comando `node` e, como argumento, o caminho completo de `motor/src/mcp.ts`. No Windows com o Claude instalado como pacote, o arquivo que vale fica em `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude\`, e não em `%APPDATA%\Claude\`.
 4. Os dados da empresa são gravados em `motor/data/empresa.json`. Sem o app, peça os dados e monte o arquivo com ele.
 
 ## Problemas comuns
@@ -131,6 +136,7 @@ Para quem não pode instalar o app, mas tem Node.js 22.19 ou mais novo e termina
 | "A leitura já está em dia" | A Receita pede uma hora de espera entre consultas sem novidade. O aviso mostra o horário. |
 | Rejeição com código da Receita | Mostre os códigos e as descrições exatamente como vieram. Não tente contornar reemitindo. |
 | O lote parou no meio | Leia o motivo mostrado. As notas já enviadas não se repetem: depois de resolver, continue o mesmo lote pelo app ("Continuar o lote") ou com `nfse_lote_emitir`. |
+| As ferramentas `nfse_*` não aparecem na conversa | Peça para abrir os Ajustes do app e ler o estado em "Emitir conversando com o Claude". Se estiver "não ligado", ele clica em "Ligar no Claude desktop". Se estiver "ligado", falta fechar o Claude por completo e abrir de novo; "Testar o servidor" mostra se o motor sobe. |
 | Nota ficou pendente | Use "Conferir" no app (ou `nfse_status`): ele pergunta à Receita se a nota existe. Nunca reemita antes de conferir. |
 | Certificado de CNPJ diferente da empresa | A Receita só aceita certificado com a mesma raiz de CNPJ (8 primeiros dígitos) do emitente. |
 

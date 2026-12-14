@@ -66,3 +66,16 @@ A tela chama a emissão com uma nota por vez para mostrar o andamento e permitir
 ## Servidor MCP
 
 Ferramentas: `nfse_status`, `nfse_rotina`, `nfse_ler_receita`, `nfse_clientes`, `nfse_notas`, `nfse_previa`, `nfse_emitir`, `nfse_lote_previa`, `nfse_lote_emitir`, `nfse_lote_ver`, `nfse_cancelar`, `nfse_arquivo` e `nfse_salvar_modelo`. A emissão exige o identificador de uma prévia feita na mesma sessão.
+
+### Ligação com o Claude desktop
+
+O Claude desktop lê os servidores locais de `claude_desktop_config.json`, em `mcpServers`. A página grava ali a entrada `nfse` quando a pessoa clica em "Ligar no Claude desktop":
+
+- Windows: `%APPDATA%\Claude\` e, se o Claude estiver instalado como pacote, também `%LOCALAPPDATA%\Packages\Claude_<id>\LocalCache\Roaming\Claude\`, que é o arquivo que o pacote lê. macOS: `~/Library/Application Support/Claude/`. Linux: `~/.config/Claude/`.
+- A entrada vai em todos os arquivos que existirem. Se nenhum existir, a página cria o primeiro da lista.
+- Antes de gravar, todos os arquivos são lidos e validados; um JSON inválido interrompe tudo sem alterar nada. Cada arquivo alterado ganha uma cópia `.bak` do conteúdo anterior. As outras chaves e os outros servidores são mantidos.
+- O comando é o Node.js que roda o motor, com caminho completo.
+- Depois de gravar, a página sobe o servidor com o mesmo comando, a partir da pasta pessoal, envia `initialize` e `tools/list` e mostra a versão e a quantidade de ferramentas. Esse teste não fala com a Receita.
+- O estado mostrado (ligado, não ligado, ligado a outro motor) vem do primeiro arquivo que existir.
+
+O Claude só lê a configuração ao abrir, então é preciso fechá-lo por completo e abrir de novo.

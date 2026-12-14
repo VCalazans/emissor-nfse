@@ -369,14 +369,21 @@
         </section>
         <section class="cartao" id="secChat" aria-label="Emitir conversando com o Claude">
           <h2>Emitir conversando com o Claude</h2>
-          <p class="suave" style="margin:0 0 10px;max-width:72ch">Registre o motor como servidor MCP do Claude desktop e peça no chat: "quais notas mensais faltam este mês?", "emite a nota de dezembro do cliente Alfa", "copia a nota 33 com valor de R$ 16.000". O Claude monta a prévia, mostra para você e só envia depois da sua confirmação.</p>
-          <pre id="mcpTrecho" style="margin:0 0 10px;max-height:none"></pre>
-          <div class="linha" style="margin-bottom:12px"><button id="copiarMcp" class="primario">Copiar o trecho</button><span id="mcpMsg" class="suave" role="status"></span></div>
-          <ol class="passos suave">
-            <li>No Claude desktop, abra Settings, vá à aba Developer e clique em Edit Config. O arquivo é o <span class="mono">claude_desktop_config.json</span>.</li>
-            <li>Cole o trecho dentro de <span class="mono">"mcpServers": { }</span>, separado por vírgula das entradas que já existirem, e salve.</li>
-            <li>Feche o Claude desktop por completo e abra de novo. O servidor aparece como <span class="mono">nfse</span> entre os conectores.</li>
-          </ol>
+          <p class="suave" style="margin:0 0 10px;max-width:72ch">Ligue o motor ao Claude desktop e peça no chat: "quais notas mensais faltam este mês?", "emite a nota de dezembro do cliente Alfa", "copia a nota 33 com valor de R$ 16.000". O Claude monta a prévia, mostra para você e só envia depois da sua confirmação.</p>
+          <div class="linha" style="margin-bottom:10px"><span id="mcpChip" class="chip">conferindo</span><span id="mcpOnde" class="suave" style="overflow-wrap:anywhere"></span></div>
+          <div class="linha" style="margin-bottom:10px"><button id="mcpLigar" class="primario">Ligar no Claude desktop</button><button id="mcpDesligar" hidden>Desligar</button><button id="mcpTestar" hidden>Testar o servidor</button></div>
+          <div id="mcpMsg" class="suave" role="status" style="margin-bottom:10px;overflow-wrap:anywhere"></div>
+          <p class="suave" style="margin:0 0 10px;max-width:72ch">O botão grava a entrada <span class="mono">nfse</span> na configuração do Claude desktop deste computador, guarda antes uma cópia <span class="mono">.bak</span> e não mexe nos outros servidores. Depois, feche o Claude por completo (no Windows, também pelo ícone perto do relógio) e abra de novo: o servidor aparece como <span class="mono">nfse</span> entre os conectores.</p>
+          <details>
+            <summary class="suave" style="cursor:pointer">Fazer à mão</summary>
+            <pre id="mcpTrecho" style="margin:10px 0;max-height:none"></pre>
+            <div class="linha" style="margin-bottom:12px"><button id="copiarMcp">Copiar o trecho</button><span id="mcpCopiaMsg" class="suave" role="status"></span></div>
+            <ol class="passos suave">
+              <li>Com o Claude desktop fechado, abra este arquivo em um editor de texto: <span class="mono" id="mcpArquivo" style="overflow-wrap:anywhere">claude_desktop_config.json</span>. No Windows, o botão Edit Config do Claude pode abrir outro arquivo, que ele não lê; use o caminho mostrado aqui.</li>
+              <li>Cole o trecho dentro de <span class="mono">"mcpServers": { }</span>, separado por vírgula das entradas que já existirem, e salve.</li>
+              <li>Abra o Claude desktop de novo.</li>
+            </ol>
+          </details>
         </section>
         <section class="cartao" aria-label="Motor instalado">
           <h2>Motor instalado</h2>
@@ -1059,6 +1066,168 @@ function desenharRotina() {
   if (e && document.activeElement?.form !== fr) { fr.metaMensal.value = e.metaMensal ? valorCampo(e.metaMensal) : ''; fr.rbt12Manual.value = e.rbt12Manual ? valorCampo(e.rbt12Manual) : ''; }
 }
 
+// ─── Ligação com o Claude desktop (servidor MCP) ────────────────────────────
+// O botão grava a entrada do motor no claude_desktop_config.json, sem a pessoa editar arquivo.
+// No Windows, o Claude instalado como pacote lê esse arquivo de dentro da pasta do pacote, e não o de AppData\Roaming
+// (que é o que o botão Edit Config costuma abrir). Por isso a entrada vai em todos os arquivos que existirem.
+const NOME_MCP = 'nfse';
+const ARQ_CLAUDE = 'claude_desktop_config.json';
+let mcpArquivos = null;   // arquivos de configuração do Claude neste computador; vale o primeiro que existir
+let mcpNode = null;       // caminho completo do Node do sistema, quando é ele que roda o motor
+let mcpVisto = null, mcpConferindo = null, mcpConferidoEm = 0;
+const ehObjeto = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+const mesmoCaminho = (a, b) => {
+  const n = (c) => { const x = junta(String(c ?? '')).replace(/\/+$/, ''); return plataforma === 'win32' ? x.toLowerCase() : x; };
+  return n(a) === n(b);
+};
+
+function entradaMcp() {
+  const bin = comandoNode && comandoNode !== 'node' ? comandoNode.slice(1, -1) : (mcpNode || 'node');
+  return { command: bin, args: [modoDemo ? 'C:\\Users\\voce\\emissor-nfse\\src\\mcp.ts' : nativo(junta(pasta, 'src/mcp.ts'))] };
+}
+const entradaExata = (e) => { const a = entradaMcp(); return ehObjeto(e) && mesmoCaminho(e.command, a.command) && Array.isArray(e.args) && e.args.length === 1 && mesmoCaminho(e.args[0], a.args[0]); };
+/** A entrada roda este motor: mesmo arquivo e mesmo Node (ou "node" sem caminho, quando o motor usa o Node do sistema). */
+const entradaDoMotor = (e) => entradaExata(e) || (comandoNode === 'node' && ehObjeto(e) && e.command === 'node' && Array.isArray(e.args) && e.args.length === 1 && mesmoCaminho(e.args[0], entradaMcp().args[0]));
+
+async function prepararMcp() {
+  plataforma = plataforma || await desktop.os.platform();
+  if (comandoNode === 'node' && !mcpNode) {
+    // O Claude nem sempre enxerga o mesmo PATH do terminal: grava o caminho completo do Node.
+    const r = await rodar('node -p "process.execPath"', { timeout: 30000 }).catch(() => null);
+    const c = r && r.code === 0 ? (r.stdout ?? '').trim().split(/\r?\n/).pop().trim() : '';
+    if (c) mcpNode = c;
+  }
+  if (mcpArquivos) return mcpArquivos;
+  const home = junta(await desktop.os.homedir());
+  if (plataforma === 'darwin') return (mcpArquivos = [junta(home, 'Library/Application Support/Claude', ARQ_CLAUDE)]);
+  if (plataforma !== 'win32') {
+    const r = await rodar('printf %s "$XDG_CONFIG_HOME"', { timeout: 15000 }).catch(() => null);
+    const xdg = r && r.code === 0 ? (r.stdout ?? '').trim() : '';
+    return (mcpArquivos = [junta(xdg.startsWith('/') ? xdg : junta(home, '.config'), 'Claude', ARQ_CLAUDE)]);
+  }
+  const r = await rodar('echo %APPDATA%&echo %LOCALAPPDATA%', { timeout: 15000 }).catch(() => null);
+  const linhas = (r?.stdout ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const pastaWin = (c) => (c && /^[A-Za-z]:[\\/]/.test(c) ? junta(c) : null);
+  const roaming = pastaWin(linhas[0]) ?? junta(home, 'AppData/Roaming'), local = pastaWin(linhas[1]) ?? junta(home, 'AppData/Local');
+  const lista = [];
+  const pacotes = await desktop.fs.readdir(junta(local, 'Packages')).catch(() => []);
+  for (const p of pacotes) {
+    if (!p.isDirectory || !/^(?:[\w-]+\.)*Claude_[a-z0-9]+$/i.test(p.name)) continue;
+    const dir = junta(local, 'Packages', p.name, 'LocalCache/Roaming/Claude');
+    if (await desktop.fs.exists(dir).catch(() => false)) lista.push(junta(dir, ARQ_CLAUDE));
+  }
+  lista.push(junta(roaming, 'Claude', ARQ_CLAUDE));
+  return (mcpArquivos = lista);
+}
+
+async function lerConfigClaude(arq) {
+  if (!await desktop.fs.exists(arq).catch(() => false)) return { arq, existe: false, cfg: {}, bruto: '' };
+  const bruto = await desktop.fs.readFile(arq, 'utf8');
+  let cfg;
+  try { cfg = bruto.trim() ? JSON.parse(bruto.replace(/^\uFEFF/, '')) : {}; }
+  catch { throw new Error(`O arquivo ${nativo(arq)} não é um JSON válido. Nada foi alterado: corrija o arquivo ou use "Fazer à mão".`); }
+  if (!ehObjeto(cfg) || (cfg.mcpServers !== undefined && !ehObjeto(cfg.mcpServers))) throw new Error(`O arquivo ${nativo(arq)} tem um formato inesperado. Nada foi alterado.`);
+  return { arq, existe: true, cfg, bruto };
+}
+
+async function estadoMcp() {
+  const arquivos = await prepararMcp();
+  const lidos = [];
+  for (const arq of arquivos) lidos.push(await lerConfigClaude(arq));
+  const principal = lidos.find((l) => l.existe) ?? lidos[0];
+  const e = principal.cfg.mcpServers?.[NOME_MCP];
+  if (!e) return { estado: 'desligado', principal: principal.arq, detalhe: principal.existe ? '' : 'O Claude desktop ainda não tem arquivo de configuração neste computador; o botão cria.' };
+  if (entradaDoMotor(e)) return { estado: 'ligado', principal: principal.arq, detalhe: `Gravado em ${nativo(principal.arq)}.` };
+  const aponta = ehObjeto(e) && Array.isArray(e.args) && e.args.length ? String(e.args[e.args.length - 1]) : ehObjeto(e) ? String(e.command ?? '') : '';
+  return { estado: 'outro', principal: principal.arq, detalhe: `A entrada ${NOME_MCP} do Claude aponta para ${aponta || 'outro programa'}. Só uma pode ficar ligada por vez.` };
+}
+
+/** Grava (ou tira) a entrada do motor em todos os arquivos de configuração que existirem. Devolve os arquivos alterados. */
+const listaMcp = (feitos, liga) => feitos.map((f) => nativo(f.arq)).join(liga);
+const copiaMcp = (feitos) => (feitos.some((f) => !f.novo) ? ' O conteúdo anterior ficou ao lado, em um arquivo de mesmo nome com final .bak.' : '');
+async function gravarMcp(ligar) {
+  const arquivos = await prepararMcp();
+  const lidos = [];
+  for (const arq of arquivos) lidos.push(await lerConfigClaude(arq)); // confere todos antes de gravar qualquer um
+  let alvos = lidos.filter((l) => l.existe);
+  if (!alvos.length) { if (!ligar) return []; alvos = [lidos[0]]; }
+  const feitos = [];
+  for (const alvo of alvos) {
+    const atual = await lerConfigClaude(alvo.arq); // relê: no Windows dois caminhos podem dar no mesmo arquivo
+    const tem = atual.cfg.mcpServers?.[NOME_MCP];
+    if (ligar ? entradaExata(tem) : !entradaDoMotor(tem)) continue;
+    if (atual.existe) await desktop.fs.writeFile(`${atual.arq}.bak`, atual.bruto, 'utf8');
+    else await desktop.fs.mkdir(pai(atual.arq), { recursive: true });
+    const servidores = { ...(atual.cfg.mcpServers ?? {}) };
+    if (ligar) servidores[NOME_MCP] = entradaMcp(); else delete servidores[NOME_MCP];
+    await desktop.fs.writeFile(atual.arq, `${JSON.stringify({ ...atual.cfg, mcpServers: servidores }, null, 2)}\n`, 'utf8');
+    feitos.push({ arq: atual.arq, novo: !atual.existe });
+  }
+  return feitos;
+}
+
+/** Sobe o servidor do jeito que o Claude vai subir e pergunta as ferramentas. Nada é enviado à Receita. */
+async function testarMcp() {
+  await prepararMcp();
+  const e = entradaMcp();
+  const perguntas = [
+    { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'emissor-nfse-teste', version: MOTOR.versao } } },
+    { jsonrpc: '2.0', method: 'notifications/initialized' },
+    { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+  ].map((m) => JSON.stringify(m)).join('\n') + '\n';
+  const r = await rodar(`"${e.command}" "${e.args[0]}"`, { cwd: junta(await desktop.os.homedir()), input: perguntas, timeout: 60000 });
+  const respostas = (r.stdout ?? '').split(/\r?\n/).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(ehObjeto);
+  const inicio = respostas.find((x) => x.id === 1)?.result, ferramentas = respostas.find((x) => x.id === 2)?.result?.tools;
+  if (!inicio || !Array.isArray(ferramentas)) throw new Error((r.saida || 'sem resposta').split(/\r?\n/).slice(-3).join(' ').slice(0, 400));
+  return { versao: String(inicio.serverInfo?.version ?? ''), ferramentas: ferramentas.length };
+}
+
+function desenharMcp() {
+  const chip = $('mcpChip'), onde = $('mcpOnde'), ligar = $('mcpLigar'), desligar = $('mcpDesligar'), testar = $('mcpTestar');
+  $('mcpTrecho').textContent = JSON.stringify({ [NOME_MCP]: entradaMcp() }, null, 2).slice(2, -2).replace(/^  /gm, '');
+  if (modoDemo) {
+    chip.className = 'chip'; chip.textContent = 'demonstração';
+    onde.textContent = 'No app instalado, este botão liga o motor ao Claude desktop sem editar arquivo.';
+    return;
+  }
+  const v = mcpVisto;
+  if (!v) return;
+  chip.className = `chip ${{ ligado: 'ok', outro: 'alerta', erro: 'perigo' }[v.estado] ?? ''}`.trim();
+  chip.textContent = { ligado: 'ligado', outro: 'ligado a outro motor', desligado: 'não ligado', erro: 'não consegui conferir' }[v.estado];
+  onde.textContent = v.detalhe;
+  ligar.hidden = v.estado === 'ligado';
+  ligar.textContent = v.estado === 'outro' ? 'Trocar para este motor' : 'Ligar no Claude desktop';
+  desligar.hidden = v.estado !== 'ligado';
+  testar.hidden = false;
+  $('mcpArquivo').textContent = nativo(v.principal);
+}
+
+async function conferirMcp(forcar = false) {
+  if (modoDemo) { desenharMcp(); return; }
+  if (mcpConferindo) return mcpConferindo;
+  if (!forcar && mcpVisto && Date.now() - mcpConferidoEm < 30000) { desenharMcp(); return; }
+  mcpConferindo = (async () => {
+    try { mcpVisto = await estadoMcp(); }
+    catch (e) { mcpVisto = { estado: 'erro', principal: mcpArquivos?.[0] ?? ARQ_CLAUDE, detalhe: e.message }; }
+    mcpConferidoEm = Date.now(); mcpConferindo = null;
+    desenharMcp();
+  })();
+  return mcpConferindo;
+}
+
+async function acaoMcp(botao, fazer) {
+  const m = $('mcpMsg');
+  if (modoDemo) { m.textContent = 'Na demonstração nada é gravado. No app instalado, este botão grava a ligação e testa o servidor.'; return; }
+  botao.disabled = true; m.textContent = 'Um instante.';
+  try { m.textContent = await fazer(); }
+  catch (e) { m.textContent = e.message; }
+  botao.disabled = false;
+}
+const fraseTeste = async () => {
+  try { const t = await testarMcp(); return `O servidor respondeu ao teste: versão ${t.versao}, ${t.ferramentas} ferramentas.`; }
+  catch (e) { return `Atenção: o servidor não respondeu ao teste (${e.message}).`; }
+};
+
 function desenharAjustes() {
   const { estado, config } = dados, ro = dados.historico.regimeObservado;
   const fc = $('formConfig');
@@ -1079,8 +1248,7 @@ function desenharAjustes() {
   elRo.hidden = !ro;
   if (ro) elRo.replaceChildren(`Na nota mais recente lida da Receita (nº ${ro.daNota}): ${ro.pTotTribSN === null ? 'sem % informado' : pct(ro.pTotTribSN) + ' de tributos'}, Simples ${ro.opSimpNac}, apuração ${ro.regApTribSN ?? 'não informada'}, regime especial ${ro.regEspTrib}.`,
     h('button', { type: 'button', class: 'mini', onclick: () => { fe.opSimpNac.value = ro.opSimpNac === '2' ? '2' : '3'; if (ro.regApTribSN) fe.regApTribSN.value = ro.regApTribSN; fe.regEspTrib.value = ro.regEspTrib; if (ro.pTotTribSN !== null) fe.pTotTribSN.value = String(ro.pTotTribSN).replace('.', ','); } }, 'Preencher com estes valores'));
-  const binNode = comandoNode === 'node' ? 'node' : comandoNode.slice(1, -1);
-  $('mcpTrecho').textContent = JSON.stringify({ nfse: { command: binNode, args: [nativo(junta(pasta, 'src/mcp.ts'))] } }, null, 2).slice(2, -2).replace(/^  /gm, '');
+  conferirMcp();
   if (REPO_URL && EDICAO !== 'pessoal') { $('dtContato').hidden = false; $('ddContato').hidden = false; $('linkIssues').href = `${REPO_URL}/issues`; $('linkIssues').textContent = `${REPO_URL.replace('https://', '')}/issues`; }
   $('motorPasta').textContent = modoDemo ? 'demonstração: sem motor instalado' : pasta;
   $('motorVersao').textContent = `${dados.versaoMotor} · Node ${comandoNode === 'node' ? 'do sistema' : 'próprio do app (' + NODE_PRIVADO + ')'}`;
@@ -1707,10 +1875,22 @@ $('formEmpresa').addEventListener('submit', async (ev) => {
   } catch (e) { msg.textContent = e.message; }
 });
 $('copiarMcp').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText($('mcpTrecho').textContent); $('mcpMsg').textContent = 'Copiado.'; }
-  catch { $('mcpMsg').textContent = 'Não consegui copiar. Selecione o texto acima e copie.'; }
-  setTimeout(() => { $('mcpMsg').textContent = ''; }, 3000);
+  try { await navigator.clipboard.writeText($('mcpTrecho').textContent); $('mcpCopiaMsg').textContent = 'Copiado.'; }
+  catch { $('mcpCopiaMsg').textContent = 'Não consegui copiar. Selecione o texto acima e copie.'; }
+  setTimeout(() => { $('mcpCopiaMsg').textContent = ''; }, 3000);
 });
+$('mcpLigar').addEventListener('click', (ev) => acaoMcp(ev.currentTarget, async () => {
+  const feitos = await gravarMcp(true);
+  await conferirMcp(true);
+  const gravado = feitos.length ? `Gravado em ${listaMcp(feitos, ' e em ')}.${copiaMcp(feitos)}` : 'A ligação já estava gravada.';
+  return `${gravado} ${await fraseTeste()} Agora feche o Claude por completo e abra de novo.`;
+}));
+$('mcpDesligar').addEventListener('click', (ev) => acaoMcp(ev.currentTarget, async () => {
+  const feitos = await gravarMcp(false);
+  await conferirMcp(true);
+  return feitos.length ? `Entrada ${NOME_MCP} retirada de ${listaMcp(feitos, ' e de ')}.${copiaMcp(feitos)} Feche o Claude por completo e abra de novo.` : 'Não havia entrada deste motor para retirar.';
+}));
+$('mcpTestar').addEventListener('click', (ev) => acaoMcp(ev.currentTarget, fraseTeste));
 $('escolherPfx').addEventListener('click', async () => {
   const atual = $('cPfx').value.trim();
   const escolhido = await escolherArquivo({ titulo: 'Escolher o certificado', extensoes: ['.pfx', '.p12'], inicio: atual ? pai(atual) : '' }).catch((e) => { avisar('Seletor de arquivos', e.message); return null; });

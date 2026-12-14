@@ -1,7 +1,7 @@
 /**
  * Servidor MCP local (stdio): deixa o Claude emitir e consultar NFS-e por conversa.
  *
- * Registro no Claude desktop (claude_desktop_config.json):
+ * Registro no Claude desktop: o botão "Ligar no Claude desktop", nos Ajustes do app, grava em claude_desktop_config.json:
  *   "nfse": { "command": "<node 22.19+>", "args": ["<pasta do motor>/src/mcp.ts"] }
  *
  * Segurança: emitir e cancelar só acontecem com uma prévia anterior e com o usuário confirmando na conversa.
