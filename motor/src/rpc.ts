@@ -9,6 +9,7 @@ import * as nfse from './nfse.ts';
 import { ErroApp } from './nfse.ts';
 import { acharNoHistorico, arquivoDaNota, buscarNotas, resolverNota } from './conversa.ts';
 import { aprendizado, sincronizar } from './historico.ts';
+import { consultarLote, descartarLote, emitirLote, gradeDaPlanilha, loteAberto, previaLote } from './lote.ts';
 import { rotina } from './rotina.ts';
 import { prepararDados, store } from './store.ts';
 
@@ -37,6 +38,7 @@ async function executar(e: Record<string, any>): Promise<unknown> {
         notas: store.notas().filter((n) => n.ambiente === nfse.exigirAmbiente(amb)),
         pendencias: nfse.pendencias(amb),
         historico: aprendizado(store.historico(), store.modelos(), nfse.hojeBrasilia().slice(0, 7)),
+        loteAberto: loteAberto(amb),
       };
     }
     case 'sincronizar':
@@ -78,6 +80,27 @@ async function executar(e: Record<string, any>): Promise<unknown> {
       }
       return nfse.emitir(p.previaId, { permitirDuplicada: e.permitirDuplicada === true });
     }
+    case 'lotePrevia':
+      return previaLote(amb, {
+        ...(e.mensais === true ? { mensais: true } : {}),
+        ...(typeof e.planilha === 'string' ? { planilha: e.planilha } : {}),
+        ...(Array.isArray(e.itens) ? { itens: e.itens } : {}),
+        ...(e.competencia ? { competencia: String(e.competencia) } : {}),
+      });
+    case 'loteEmitir':
+      return emitirLote(e.loteId, {
+        ...(Array.isArray(e.itens) ? { itens: e.itens } : {}),
+        ...(Array.isArray(e.permitirDuplicadas) ? { permitirDuplicadas: e.permitirDuplicadas } : {}),
+        ...(e.quantidade !== undefined ? { quantidade: Number(e.quantidade) } : {}),
+        ...(e.total !== undefined ? { total: Number(e.total) } : {}),
+        ...(e.max !== undefined ? { max: Number(e.max) } : {}),
+      });
+    case 'lotePlanilha':
+      return gradeDaPlanilha(e.planilha);
+    case 'loteVer':
+      return consultarLote(e.loteId);
+    case 'loteDescartar':
+      return descartarLote(e.loteId);
     case 'conferir':
       return nfse.conferir(String(e.id));
     case 'cancelar':

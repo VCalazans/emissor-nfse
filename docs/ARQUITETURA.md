@@ -42,7 +42,19 @@ Valida o pedido e a empresa, monta os parâmetros (competência ao meio-dia de B
 4. Envia com data e hora um minuto no passado.
 5. Trata o resultado: autorizada, erro passageiro (fica pendente para reenvio), rejeição (com os códigos da Receita) ou autorizada com resposta ilegível (nunca reemitir).
 
-### Leitura das notas
+### Lote
+
+Várias notas de uma vez são uma fila local (`src/lote.ts`), porque a API nacional recebe uma DPS por chamada.
+
+1. A prévia do lote monta cada linha (mensais do mês, planilha ou lista da conversa), roda a mesma prévia da nota avulsa e guarda o resultado em `data/lotes.json`, com a impressão digital de cada linha. Nada é enviado.
+2. A emissão só começa se a quantidade e o total informados baterem com a seleção.
+3. Cada nota é enviada pelo mesmo caminho da nota avulsa. Antes do envio a prévia é refeita e a impressão digital conferida; se os dados da empresa mudaram, o lote para.
+4. O estado de cada linha é gravado antes e depois do envio. Uma linha que ficou "enviando" (app fechado no meio) não é reenviada: fica marcada para conferência.
+5. O lote para sozinho em falha anterior ao envio (numeração, certificado, rede), em erro transitório da Receita e depois de três rejeições seguidas. Continuar usa o mesmo lote e não repete nota.
+
+A tela chama a emissão com uma nota por vez para mostrar o andamento e permitir parar; a conversa envia todas em uma chamada.
+
+## Leitura das notas
 
 - Cliente de Produção separado, só para consulta, que funciona mesmo com a emissão bloqueada.
 - Lê em lotes a partir do último NSU, com até 80 lotes por leitura e progresso gravado a cada lote.
@@ -53,4 +65,4 @@ Valida o pedido e a empresa, monta os parâmetros (competência ao meio-dia de B
 
 ## Servidor MCP
 
-Ferramentas: `nfse_status`, `nfse_rotina`, `nfse_ler_receita`, `nfse_clientes`, `nfse_notas`, `nfse_previa`, `nfse_emitir`, `nfse_cancelar`, `nfse_arquivo` e `nfse_salvar_modelo`. A emissão exige o identificador de uma prévia feita na mesma sessão.
+Ferramentas: `nfse_status`, `nfse_rotina`, `nfse_ler_receita`, `nfse_clientes`, `nfse_notas`, `nfse_previa`, `nfse_emitir`, `nfse_lote_previa`, `nfse_lote_emitir`, `nfse_lote_ver`, `nfse_cancelar`, `nfse_arquivo` e `nfse_salvar_modelo`. A emissão exige o identificador de uma prévia feita na mesma sessão.

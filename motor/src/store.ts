@@ -121,6 +121,47 @@ export interface Historico {
   notas: NotaHistorico[];
 }
 
+/** Uma linha de um lote de emissão. */
+export interface ItemLote {
+  /** Posição no lote, a partir de 1. */
+  n: number;
+  /** De onde veio: modelo, cliente conhecido, linha da planilha. */
+  origem: string;
+  /** Pedido já validado; ausente quando a linha tem erro. */
+  pedido?: unknown;
+  /** Impressão digital da prévia desta linha: a emissão só segue se continuar igual. */
+  confere?: string;
+  tomadorNome?: string;
+  tomadorDocumento?: string;
+  descricao?: string;
+  valor?: number;
+  competencia?: string;
+  avisos: string[];
+  erro?: string;
+  /** Já existe nota para o tomador no mês, na Receita, no app ou em outra linha do lote. */
+  duplicada: boolean;
+  incluir: boolean;
+  permitirDuplicada?: boolean;
+  estado: 'pronto' | 'invalido' | 'enviando' | 'verificar' | 'pulado' | 'autorizada' | 'pendente' | 'rejeitada';
+  notaId?: string;
+  numeroNfse?: string;
+  chaveAcesso?: string;
+  mensagem?: string;
+}
+
+/** Fila local de emissão: a API nacional recebe uma DPS por chamada. */
+export interface Lote {
+  id: string;
+  ambiente: AmbienteApp;
+  origem: 'mensais' | 'planilha' | 'lista';
+  criadoEm: string;
+  iniciadoEm?: string;
+  concluidoEm?: string;
+  situacao: 'previa' | 'emitindo' | 'interrompido' | 'concluido' | 'descartado';
+  mensagem?: string;
+  itens: ItemLote[];
+}
+
 const DATA = env.dataDir;
 const EXEMPLO = resolve(RAIZ, 'data-exemplo');
 
@@ -166,6 +207,10 @@ export const store = {
 
   historico: (): Historico => ({ ultimoNsu: 0, recebidas: 0, chavesCanceladas: [], notas: [], ...ler<Partial<Historico>>('historico.json', {}) }),
   salvarHistorico: (h: Historico): void => gravar('historico.json', h),
+
+  /** Lotes de emissão, do mais novo para o mais antigo. */
+  lotes: (): Lote[] => ler<Lote[]>('lotes.json', []),
+  salvarLotes: (l: Lote[]): void => gravar('lotes.json', l),
 
   caminhoArquivoNota: (nome: string): string => join(DATA, 'notas', nome),
 };

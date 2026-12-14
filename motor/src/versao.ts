@@ -1,1 +1,1 @@
-export const VERSAO_MOTOR = '0.5.4';
+export const VERSAO_MOTOR = '0.6.1';

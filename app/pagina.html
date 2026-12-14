@@ -53,6 +53,10 @@
   button:hover:not(:disabled) { border-color: var(--acento); }
   button:disabled { opacity: .5; cursor: not-allowed; }
   button.primario { background: var(--acento); border-color: var(--acento); color: var(--sobre-acento); font-weight: 600; }
+  a.botao { display: inline-block; border: 1px solid var(--linha); background: var(--cartao); color: inherit; border-radius: 7px; padding: 7px 13px; text-decoration: none; }
+  a.botao:hover { border-color: var(--acento); }
+  a.botao.primario { background: var(--acento); border-color: var(--acento); color: var(--sobre-acento); font-weight: 600; }
+  a.botao.grande { font-size: 16px; padding: 13px 26px; border-radius: 9px; }
   button.perigo { border-color: var(--perigo); color: var(--perigo); }
   button.mini { padding: 3px 9px; font-size: 13px; }
   .linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -180,6 +184,7 @@
             <button class="opcao" data-ir="emitir"><strong>Repetir para um cliente</strong><span>Usa tomador, serviço e valor da última nota dele.</span></button>
             <button class="opcao" data-ir="notas"><strong>Copiar uma nota emitida</strong><span>Escolha a nota e mude só o que for diferente.</span></button>
             <button class="opcao" id="notaEmBrancoInicio"><strong>Nota em branco</strong><span>Para um tomador novo.</span></button>
+            <button class="opcao" id="loteInicio"><strong>Várias notas de uma vez</strong><span>Monte um lote com seus clientes ou com uma planilha.</span></button>
           </div>
         </section>
         <section class="cartao" id="secPendencias" aria-label="Falta emitir">
@@ -207,6 +212,11 @@
             <button id="copiarNumero">Copiar esta nota</button>
             <span class="espaco"></span>
             <button class="elo" id="notaEmBranco">Começar em branco, com tomador novo</button>
+          </div>
+          <div class="linha" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--linha)">
+            <span class="rotulo-linha">Várias notas de uma vez</span>
+            <button id="loteMensais"></button>
+            <button id="loteMontar">Montar um lote</button>
           </div>
         </section>
 
@@ -244,6 +254,7 @@
 
         <section class="cartao" id="passo3" hidden aria-label="Conferir e emitir"><div id="conferencia"></div></section>
         <section class="cartao" id="passo4" hidden aria-label="Resultado"><div id="resultado"></div></section>
+        <section class="cartao" id="lote" hidden aria-label="Emissão em lote"><div id="loteCorpo"></div></section>
       </div>
 
       <!-- Notas e clientes -->
@@ -376,18 +387,24 @@
           <h2>Como ter o seu</h2>
           <p style="margin:0 0 10px;max-width:72ch">Esta página é só uma demonstração. O app de verdade roda no seu computador, na sua conta do Claude, e é criado pelo seu próprio Claude a partir do código publicado.</p>
           <ol class="passos">
-            <li>Copie o pedido de instalação abaixo.</li>
-            <li>Cole em uma conversa nova com o seu Claude e envie. Ele baixa a versão publicada, confere a integridade do arquivo e cria o app na sua conta.</li>
-            <li>Abra o app criado no Claude para desktop (Windows ou Mac), escolha "Instalar como app" e conceda o acesso ao computador.</li>
-            <li>No app, instale o motor e cadastre a empresa e o certificado. Comece pelo ambiente Simulado.</li>
+            <li>Clique em "Instalar com o Claude". Abre uma conversa nova no app Claude do seu computador, com o pedido de instalação já escrito.</li>
+            <li>Confira o pedido e envie. O seu Claude baixa a versão publicada, confere a integridade do arquivo e cria o app na sua conta.</li>
+            <li>Abra o app criado, escolha "Instalar como app" e conceda o acesso ao computador.</li>
+            <li>No app, instale o motor e cadastre a empresa e o certificado. O Claude acompanha você em cada passo. Comece pelo ambiente Simulado.</li>
           </ol>
-          <div style="margin:12px 0 0;max-width:78ch">
-            <label for="pedidoInstalacao">Pedido de instalação<textarea id="pedidoInstalacao" class="mono" readonly rows="9" style="font-size:12.5px"></textarea></label>
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0 6px">
+            <a class="botao primario grande" id="btInstalar" href="#" target="_blank" rel="noopener noreferrer">Instalar com o Claude</a>
+            <a class="botao" id="btInstalarWeb" href="#" target="_blank" rel="noopener noreferrer">Abrir no claude.ai</a>
+          </div>
+          <p class="suave" style="margin:0 0 4px;max-width:72ch">"Instalar com o Claude" precisa do app Claude para desktop (Windows ou Mac) neste computador. Se nada abrir, use "Abrir no claude.ai" ou copie o pedido abaixo e cole em uma conversa nova.</p>
+          <details style="margin:10px 0 0;max-width:78ch">
+            <summary style="cursor:pointer;font-weight:600">Ver ou copiar o pedido de instalação</summary>
+            <label for="pedidoInstalacao" style="margin-top:8px">Pedido de instalação<textarea id="pedidoInstalacao" class="mono" readonly rows="11" style="font-size:12.5px"></textarea></label>
             <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:8px">
-              <button type="button" class="primario" id="btCopiarPedido">Copiar pedido de instalação</button>
+              <button type="button" id="btCopiarPedido">Copiar pedido de instalação</button>
               <span id="avisoPedido" class="suave" role="status"></span>
             </div>
-          </div>
+          </details>
           <p class="suave" style="margin:10px 0 0;max-width:72ch">O código é aberto: <a id="linkRepo" href="#" target="_blank" rel="noopener noreferrer">repositório</a>. Lá também está uma skill opcional, para emitir notas pela conversa.</p>
           <p class="suave" style="margin:10px 0 0;max-width:72ch">O app instalado pede acesso total ao computador para ler o certificado e rodar o motor. Leia os termos abaixo e o código antes de instalar.</p>
         </section>
@@ -474,6 +491,9 @@ async function abrirDemonstracao() {
   $('secComo').hidden = EDICAO !== 'vitrine';
   if (REPO_URL) { $('linkRepo').href = REPO_URL; $('linkRepo').textContent = REPO_URL.replace('https://', ''); }
   $('pedidoInstalacao').value = PEDIDO;
+  // Links oficiais do Claude que abrem uma conversa nova com o texto já preenchido, para a pessoa revisar e enviar.
+  $('btInstalar').href = `claude://claude.ai/new?q=${encodeURIComponent(PEDIDO)}`;
+  $('btInstalarWeb').href = `https://claude.ai/new?q=${encodeURIComponent(PEDIDO)}`;
   $('btCopiarPedido').onclick = copiarPedido;
   await abrirApp();
 }
@@ -652,7 +672,80 @@ function motorDemo(acao, extra) {
   const descricaoDe = (p, comp) => String(p.servico.descricao)
     .replace(/\{competencia\}/g, `${comp.slice(5, 7)}/${comp.slice(0, 4)}`).replace(/\{mes\}/g, nomeMes(comp)).replace(/\{ano\}/g, comp.slice(0, 4));
   const digitos = (x) => String(x ?? '').replace(/\D/g, '');
-  if (acao === 'tudo') return copia(t);
+  const verDemoLote = () => {
+    const l = demoLote, em = (e) => l.itens.filter((i) => i.estado === e), sel = l.itens.filter((i) => i.incluir);
+    const soma = (x) => Math.round(x.reduce((v, i) => v + (i.valor ?? 0) * 100, 0)) / 100;
+    return copia({ ...l, itens: l.itens.map(({ pedido, ...resto }) => resto),
+      totais: { linhas: l.itens.length, comErro: em('invalido').length, duplicadas: l.itens.filter((i) => i.duplicada && !i.erro).length, selecionadas: sel.length, valorSelecionado: soma(sel),
+        autorizadas: em('autorizada').length, valorAutorizado: soma(em('autorizada')), rejeitadas: 0, pendentes: 0, puladas: 0, aVerificar: 0, restantes: sel.filter((i) => i.estado === 'pronto').length } });
+  };
+  if (acao === 'tudo') return { ...copia(t), loteAberto: demoLote && demoLote.situacao === 'emitindo' ? verDemoLote() : null };
+  // Planilha e lista da demonstração: mesma ideia do motor, só com o essencial.
+  const demoPlanilha = (texto) => {
+    const linhas = String(texto ?? '').split(/\r?\n/).filter((x) => x.trim()).map((x) => x.split(x.includes('\t') ? '\t' : ';').map((c) => c.trim()));
+    const cab = (linhas.shift() ?? []).map((c) => c.normalize('NFD').replace(/[^a-zA-Z]/g, '').toLowerCase());
+    const col = (...nomes) => cab.findIndex((c) => nomes.includes(c));
+    const ix = { doc: col('documento', 'cnpj', 'cpf', 'cnpjcpf'), nome: col('nome', 'cliente', 'razaosocial'), valor: col('valor'), desc: col('descricao', 'servico'), cod: col('codigo', 'ctribnac') };
+    if (ix.doc < 0) throw new Error('Não achei a coluna do documento. A primeira linha precisa ter os nomes das colunas.');
+    return linhas.map((c, i) => {
+      const d = digitos(c[ix.doc]), valor = num(c[ix.valor] ?? '');
+      if (d.length !== 11 && d.length !== 14) return { linha: i + 2, conhecido: false, erro: 'Documento do tomador deve ser CPF (11 dígitos) ou CNPJ (14 dígitos).' };
+      const conhecido = t.historico.clientes.some((x) => x.documento === d);
+      return { linha: i + 2, conhecido, entrada: { ...(conhecido ? { clienteDocumento: d } : {}), tomador: { documento: d, ...(c[ix.nome] ? { nome: c[ix.nome] } : {}) },
+        ...(digitos(c[ix.cod]) ? { servico: { cTribNac: digitos(c[ix.cod]) } } : {}), ...(c[ix.desc] ? { descricao: c[ix.desc] } : {}), ...(Number.isFinite(valor) && valor > 0 ? { valor } : {}) } };
+    });
+  };
+  const demoPedido = (e) => {
+    const mod = e.modeloId ? (t.modelos ?? []).find((m) => m.id === e.modeloId) : null;
+    const cli = t.historico.clientes.find((x) => x.documento === (e.clienteDocumento ?? digitos(e.tomador?.documento)));
+    const tomador = mod?.tomador ?? (cli ? { documento: cli.documento, nome: cli.nome, endereco: cli.endereco } : { nome: '' });
+    const servico = mod?.servico ?? cli?.servico ?? { cTribNac: '', descricao: '' };
+    return { ...(mod ? { modeloId: mod.id } : {}), tomador: { ...tomador, ...(e.tomador ?? {}) }, servico: { ...servico, ...(e.servico ?? {}), ...(e.descricao ? { descricao: e.descricao } : {}) },
+      valor: e.valor ?? mod?.valor ?? cli?.valorUltimo, competencia: e.competencia ?? t.estado.hoje };
+  };
+  if (acao === 'lotePlanilha') return demoPlanilha(extra.planilha);
+  if (acao === 'lotePrevia') {
+    let brutos;
+    if (extra.mensais) {
+      brutos = (t.pendencias ?? []).map((m) => ({ origem: `modelo "${m.nome}"`, pedido: { modeloId: m.id, tomador: m.tomador, servico: m.servico, valor: m.valor, competencia: t.estado.hoje } }));
+    } else if (Array.isArray(extra.itens)) {
+      brutos = extra.itens.map((e, i) => ({ origem: `item ${i + 1}`, pedido: demoPedido(e) }));
+    } else {
+      brutos = demoPlanilha(extra.planilha).map((l) => (l.erro ? { origem: `planilha, linha ${l.linha}`, erro: l.erro } : { origem: `planilha, linha ${l.linha}`, pedido: demoPedido(l.entrada) }));
+    }
+    if (!brutos.length) throw new Error('Nenhuma nota para montar o lote.');
+    const vistos = new Set();
+    const itens = brutos.map((b, i) => {
+      const item = { n: i + 1, origem: b.origem, avisos: [], duplicada: false, incluir: false, estado: 'invalido' };
+      try {
+        if (b.erro) throw new Error(b.erro);
+        const p = motorDemo('previa', { pedido: b.pedido });
+        const d = digitos(b.pedido.tomador.documento), repetida = vistos.has(d);
+        vistos.add(d);
+        Object.assign(item, { pedido: b.pedido, tomadorNome: b.pedido.tomador.nome, tomadorDocumento: d, descricao: p.resumo.descricao, valor: Number(b.pedido.valor), competencia: p.resumo.competencia,
+          avisos: [...(repetida ? ['Outra linha deste lote já é para este tomador neste mês.'] : []), ...p.avisos.filter((a) => !a.startsWith('Demonstração'))], duplicada: p.duplicada || repetida, estado: 'pronto' });
+        item.incluir = !item.duplicada;
+      } catch (e) { item.erro = e.message; }
+      return item;
+    });
+    demoLote = { loteId: 'demo-lote', ambiente: 'simulado', ambienteNome: DEMO.previa.ambienteNome, notaReal: false, situacao: 'previa', itens };
+    return verDemoLote();
+  }
+  if (acao === 'loteEmitir' || acao === 'loteDescartar') {
+    const l = demoLote;
+    if (!l) throw new Error('Lote não encontrado. Monte a prévia do lote de novo.');
+    if (acao === 'loteDescartar') { l.situacao = 'descartado'; return verDemoLote(); }
+    if (l.situacao === 'previa') { const sel = new Set(extra.itens ?? []); for (const i of l.itens) i.incluir = sel.has(i.n); l.situacao = 'emitindo'; }
+    let feitas = 0;
+    for (const i of l.itens) {
+      if (!i.incluir || i.estado !== 'pronto') continue;
+      if (feitas >= (extra.max ?? Infinity)) break;
+      const nota = motorDemo('emitir', { pedido: i.pedido });
+      i.estado = 'autorizada'; i.numeroNfse = nota.numeroNfse; feitas++;
+    }
+    if (!l.itens.some((i) => i.incluir && i.estado === 'pronto')) l.situacao = 'concluido';
+    return verDemoLote();
+  }
   if (acao === 'previa' || acao === 'emitir') {
     const p = extra.pedido ?? {}, d = digitos(p.tomador?.documento);
     if (!(d.length === 11 || d.length === 14) || !String(p.tomador?.nome ?? '').trim() || !/^\d{6}$/.test(String(p.servico?.cTribNac ?? '')) || !String(p.servico?.descricao ?? '').trim() || !(Number(p.valor) > 0)) {
@@ -717,6 +810,7 @@ const nomeMes = (aaaaMm) => MESES[Number(aaaaMm.slice(5, 7)) - 1] ?? '';
 const amb = () => $('ambiente').value || guardado('nfse.ambiente') || 'simulado';
 const ambInfo = () => dados.estado.ambientes.find((a) => a.id === $('ambiente').value);
 const num = (texto) => Number(String(texto).replace(/\./g, '').replace(',', '.'));
+const soDigitos = (x) => String(x ?? '').replace(/\D/g, '');
 const valorCampo = (v) => (v || v === 0 ? Number(v).toFixed(2).replace('.', ',') : '');
 const doc = (t) => (t ? `${t.tipo ?? (String(t.documento).length === 11 ? 'CPF' : 'CNPJ')} ${t.documento}` : '');
 
@@ -801,6 +895,9 @@ async function atualizar() {
   if (!c.ok) avisos.push(h('div', { class: 'faixa alerta linha' }, h('span', {}, `${c.erro} Só o ambiente simulado funciona até você informar o certificado.`), levar('Informar o certificado')));
   if (c.confereComEmpresa === false) avisos.push(h('div', { class: 'faixa perigo' }, `O certificado é do CNPJ ${c.cnpj}, de raiz diferente da empresa cadastrada.`));
   if (c.ok && !config.permitirProducao) avisos.push(h('div', { class: 'faixa alerta linha' }, h('span', {}, 'Produção está bloqueada. Emita primeiro na Produção Restrita e depois libere.'), levar('Liberar em Ajustes')));
+  const parado = dados.loteAberto;
+  if (parado) avisos.push(h('div', { class: 'faixa alerta linha' }, h('span', {}, `Há um lote parado neste ambiente: ${parado.totais.autorizadas} de ${parado.totais.selecionadas} nota(s) emitida(s).`),
+    h('button', { class: 'mini', onclick: () => { loteVisto = parado; desenharLoteFim(parado); mostrar('emitir'); } }, 'Ver o lote')));
   $('avisos').replaceChildren(...avisos);
 
   desenharInicio(); desenharClientesDoPasso1(); desenharNotasEClientes(); desenharRotina(); desenharAjustes();
@@ -827,7 +924,10 @@ function desenharInicio() {
         h('div', {}, h('strong', { style: 'font-weight:600' }, m.tomador.nome), h('small', {}, `${m.servico.descricao} · todo mês`)),
         h('div', { style: 'flex-direction:row;gap:16px;align-items:center' }, h('span', { class: 'mono', style: 'font-size:16px;font-weight:500' }, brl(m.valor)),
           h('button', { onclick: () => comecar({ origem: `modelo "${m.nome}"`, modeloId: m.id, tomador: m.tomador, servico: m.servico, valor: m.valor }) }, `Emitir a de ${mes}`))))
-    : [h('p', { class: 'suave', style: 'margin:0' }, `Todas as notas mensais de ${mes} já foram emitidas neste ambiente.`)]));
+    : [h('p', { class: 'suave', style: 'margin:0' }, `Todas as notas mensais de ${mes} já foram emitidas neste ambiente.`)]),
+    ...(dados.pendencias.length > 1 ? [h('div', { class: 'linha', style: 'justify-content:flex-end' }, h('button', { class: 'primario', onclick: () => conferirLote({ mensais: true }, null, () => irPasso(1)) }, `Conferir e emitir as ${dados.pendencias.length} de uma vez`))] : []));
+  $('loteMensais').textContent = dados.pendencias.length ? `Emitir as ${dados.pendencias.length === 1 ? 'mensal' : dados.pendencias.length + ' mensais'} de ${mes}` : `Nenhuma mensal pendente em ${mes}`;
+  $('loteMensais').disabled = !dados.pendencias.length;
 
   const ultimas = dados.historico.ultimas.filter((n) => !n.cancelada).slice(0, 5);
   $('ultimasInicio').replaceChildren(dados.historico.sincronizadoEm
@@ -989,10 +1089,18 @@ function desenharAjustes() {
 // ─── Emissão em três passos ──────────────────────────────────────────────────
 let passo = 1;
 let rascunho = null;   // { origem, modeloId }
+let loteVisto = null;  // último retrato do lote vindo do motor
+let lotePlanilha = ''; // texto colado, guardado para voltar e corrigir
+let loteParar = false;
+let demoLote = null;
+let grade = [];           // linhas do lote em montagem
+let gradeCompetencia = ''; // AAAA-MM-DD; vazio vale hoje
+let gradeSeq = 0;
 
 function irPasso(n) {
   passo = n;
   for (const i of [1, 2, 3, 4]) $('passo' + i).hidden = i !== n;
+  $('lote').hidden = true; $('passos').hidden = false;
   $('passos').replaceChildren(...['Para quem', 'O quê e quanto', 'Conferir e emitir'].map((nome, i) =>
     h('li', { class: n === 4 || i + 1 < n ? 'pronto' : i + 1 === n ? 'atual' : '', 'aria-current': i + 1 === n ? 'step' : false }, h('span', { class: 'bola' }, String(i + 1)), nome)));
 }
@@ -1118,6 +1226,300 @@ async function emitirNota() {
   irPasso(4);
 }
 
+// ─── Emissão em lote ─────────────────────────────────────────────────────────
+function telaLote(...conteudo) {
+  for (const i of [1, 2, 3, 4]) $('passo' + i).hidden = true;
+  $('passos').hidden = true; $('lote').hidden = false;
+  colocar($('loteCorpo'), conteudo);
+}
+const tituloLote = (titulo, sub) => [h('h2', { style: 'font-size:19px;margin-bottom:4px' }, titulo), h('p', { class: 'suave', style: 'margin:0 0 14px;font-size:15px;max-width:76ch' }, sub)];
+
+function exemploPlanilha() {
+  const semNotaNoMes = dados.historico.clientes.filter((c) => !c.emitidaNesteMes);
+  const conhecidos = (semNotaNoMes.length ? semNotaNoMes : dados.historico.clientes).slice(0, 2).map((c) => `${c.documento}\t\t${valorCampo(c.valorUltimo)}\t\t\t`);
+  return ['documento\tnome\tvalor\tdescricao\tcompetencia\tcodigo', ...conhecidos, '11144477735\tBELTRANO DE TAL (EXEMPLO)\t350,00\tConsultoria avulsa\t\t170101'].join('\n');
+}
+
+const nomeDoMes = (aaaaMm) => new Date(`${aaaaMm}-15T12:00:00Z`).toLocaleDateString('pt-BR', { month: 'long', timeZone: 'UTC' });
+function mesAnterior() {
+  const h = dados.estado.hoje;
+  return new Date(Date.UTC(Number(h.slice(0, 4)), Number(h.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7);
+}
+const linhaDeCliente = (c, extra = {}) => ({ id: ++gradeSeq, marcada: true, tipo: 'cliente', base: { clienteDocumento: c.documento }, documento: c.documento, nome: c.nome,
+  cTribNac: c.servico.cTribNac, descricao: c.servico.descricao ?? '', valor: valorCampo(c.valorUltimo), jaTem: c.emitidaNesteMes, ...extra });
+const linhaDeModelo = (m) => ({ id: ++gradeSeq, marcada: true, tipo: 'modelo', base: { modeloId: m.id }, documento: m.tomador.documento, nome: m.tomador.nome,
+  cTribNac: m.servico.cTribNac, descricao: m.servico.descricao ?? '', valor: valorCampo(m.valor), jaTem: false });
+const linhaNova = (extra = {}) => ({ id: ++gradeSeq, marcada: true, tipo: 'novo', base: {}, documento: '', nome: '', cTribNac: '', descricao: '', valor: '', jaTem: false, ...extra });
+
+/** Conjuntos prontos de clientes. Cada um só acrescenta quem ainda não está na lista. */
+function conjuntosDaGrade() {
+  const clientes = dados.historico.clientes, anterior = mesAnterior();
+  const pendentes = dados.pendencias, comModelo = new Set(pendentes.map((m) => m.tomador.documento));
+  return [
+    { rotulo: `Faltam em ${nomeDoMes(dados.estado.hoje.slice(0, 7))}`, dica: 'Mensais pendentes e clientes que costumam ter nota todo mês e ainda não têm neste',
+      linhas: () => [...pendentes.map(linhaDeModelo), ...clientes.filter((c) => c.recorrente && !c.emitidaNesteMes && !comModelo.has(c.documento)).map((c) => linhaDeCliente(c))] },
+    { rotulo: `Repetir ${nomeDoMes(anterior)}`, dica: `Clientes cuja última nota foi em ${nomeDoMes(anterior)}, com o mesmo valor`,
+      linhas: () => clientes.filter((c) => (c.ultimaCompetencia ?? '').startsWith(anterior)).map((c) => linhaDeCliente(c)) },
+    { rotulo: 'Todos os clientes', dica: 'Todos os clientes das notas lidas; os que já têm nota no mês vêm desmarcados',
+      linhas: () => clientes.map((c) => linhaDeCliente(c, { marcada: !c.emitidaNesteMes })) },
+  ].map((g) => ({ ...g, quantidade: g.linhas().length }));
+}
+function acrescentarNaGrade(linhas) {
+  const tem = new Set(grade.filter((l) => l.tipo !== 'novo').map((l) => l.documento));
+  let novas = 0;
+  for (const l of linhas) { if (tem.has(l.documento)) continue; tem.add(l.documento); grade.push(l); novas++; }
+  return novas;
+}
+
+function abrirGrade() {
+  if (!grade.length) { const [faltam] = conjuntosDaGrade(); acrescentarNaGrade(faltam.linhas()); }
+  telaGrade();
+  mostrar('emitir');
+}
+
+function telaGrade(aviso = '') {
+  const hoje = dados.estado.hoje, mes = nomeDoMes(hoje.slice(0, 7));
+  const rodape = h('span', { style: 'font-weight:600' });
+  const erro = h('div', { style: 'margin-top:12px' }, aviso ? h('div', { class: 'faixa alerta' }, aviso) : null);
+  const somar = () => {
+    const m = grade.filter((l) => l.marcada && !l.invalida);
+    const total = m.reduce((v, l) => v + (Number.isFinite(num(l.valor)) ? Math.round(num(l.valor) * 100) : 0), 0) / 100;
+    rodape.textContent = m.length ? `${m.length} nota(s) marcada(s), no total de ${brl(total)}` : 'Nenhuma nota marcada';
+  };
+  const campo = (l, chave, attrs) => h('input', { ...attrs, value: l[chave] ?? '', oninput: (ev) => { l[chave] = ev.target.value; delete l.erro; somar(); } });
+  const linhas = grade.map((l) => {
+    const novo = l.tipo === 'novo';
+    const situacao = l.invalida ? h('span', { class: 'chip perigo' }, 'linha com erro') : l.jaTem ? h('span', { class: 'chip alerta', style: 'white-space:nowrap' }, `já tem nota em ${mes}`)
+      : novo ? h('span', { class: 'chip', style: 'white-space:nowrap' }, 'tomador novo') : h('span', { class: 'chip ok', style: 'white-space:nowrap' }, `sem nota em ${mes}`);
+    return [
+      h('input', { type: 'checkbox', checked: l.marcada && !l.invalida, disabled: Boolean(l.invalida), style: 'width:auto', 'aria-label': `Incluir ${l.nome || 'esta linha'}`, onchange: (ev) => { l.marcada = ev.target.checked; somar(); } }),
+      novo ? h('div', { style: 'display:grid;gap:6px;min-width:230px' },
+          campo(l, 'documento', { placeholder: 'CNPJ ou CPF', inputmode: 'numeric', 'aria-label': 'Documento do tomador' }),
+          campo(l, 'nome', { placeholder: 'Nome ou razão social', 'aria-label': 'Nome do tomador' }),
+          campo(l, 'cTribNac', { placeholder: 'Código de tributação (6 dígitos)', inputmode: 'numeric', 'aria-label': 'Código de tributação nacional' }))
+        : h('div', {}, h('span', { style: 'font-weight:600' }, l.nome), h('small', { class: 'mono suave', style: 'display:block;margin-top:3px' }, l.documento)),
+      h('div', { style: 'min-width:240px' }, campo(l, 'descricao', { placeholder: 'Descrição do serviço', 'aria-label': 'Descrição do serviço' }),
+        l.competencia ? h('small', { class: 'suave', style: 'display:block;margin-top:3px' }, `competência ${dataBr(l.competencia)}`) : null),
+      campo(l, 'valor', { placeholder: '0,00', inputmode: 'decimal', style: 'width:120px;text-align:right', 'aria-label': 'Valor' }),
+      h('div', {}, situacao, l.erro ? h('small', { style: 'display:block;margin-top:3px;white-space:normal;overflow-wrap:anywhere' }, l.erro) : null),
+      h('button', { class: 'mini', 'aria-label': `Tirar ${l.nome || 'esta linha'} do lote`, title: 'Tirar do lote', onclick: () => { grade = grade.filter((x) => x !== l); telaGrade(); } }, 'Tirar'),
+    ];
+  });
+
+  const seletor = h('select', { 'aria-label': 'Acrescentar um cliente', style: 'max-width:300px' }, h('option', { value: '' }, 'Acrescentar um cliente…'),
+    ...dados.historico.clientes.map((c) => h('option', { value: c.documento }, `${c.nome}${c.emitidaNesteMes ? ' (já tem nota no mês)' : ''}`)));
+  seletor.addEventListener('change', () => {
+    const c = dados.historico.clientes.find((x) => x.documento === seletor.value);
+    if (c) { grade.push(linhaDeCliente(c)); telaGrade(); }
+  });
+
+  // Planilha: mais um jeito de preencher a mesma lista.
+  const area = h('textarea', { class: 'mono', rows: '6', spellcheck: 'false', 'aria-label': 'Linhas da planilha', style: 'font-size:13px;white-space:pre;overflow-x:auto',
+    placeholder: 'Cole aqui as linhas copiadas do Excel ou do Google Planilhas, com a linha de títulos.' });
+  area.value = lotePlanilha;
+  const abrirCsv = async () => {
+    const caminho = await escolherArquivo({ titulo: 'Escolher a planilha (.csv)', extensoes: ['.csv', '.tsv', '.txt'], rotulo: 'csv', semBusca: true }).catch((e) => { avisar('Seletor de arquivos', e.message); return null; });
+    if (!caminho) return;
+    try {
+      const texto = await desktop.fs.readFile(caminho, 'utf8');
+      area.value = texto;
+      erro.replaceChildren(texto.includes('\uFFFD') ? h('div', { class: 'faixa alerta' }, 'Os acentos deste arquivo vieram trocados. Salve a planilha como "CSV UTF-8" ou copie e cole as linhas aqui.') : '');
+    } catch (e) { erro.replaceChildren(h('div', { class: 'faixa perigo' }, `Não consegui ler o arquivo: ${e.message}`)); }
+  };
+  const somarPlanilha = async () => {
+    lotePlanilha = area.value;
+    try {
+      const lidas = await motor('lotePlanilha', { ambiente: amb(), planilha: area.value }, 'Lendo a planilha…');
+      for (const r of lidas) {
+        const e = r.entrada ?? {}, doc = e.tomador?.documento ?? '';
+        const c = r.conhecido ? dados.historico.clientes.find((x) => x.documento === doc) : null;
+        const comum = { base: e, ...(e.competencia ? { competencia: e.competencia } : {}), ...(e.descricao ? { descricao: e.descricao } : {}), ...(e.valor !== undefined ? { valor: valorCampo(e.valor) } : {}) };
+        if (r.erro) grade.push(linhaNova({ tipo: 'planilha', invalida: true, marcada: false, nome: `Linha ${r.linha} da planilha`, erro: r.erro }));
+        else if (c) grade.push(linhaDeCliente(c, comum));
+        else grade.push(linhaNova({ ...comum, documento: doc, nome: e.tomador?.nome ?? '', cTribNac: e.servico?.cTribNac ?? '' }));
+      }
+      lotePlanilha = '';
+      telaGrade(`${lidas.length} linha(s) da planilha entraram na lista. Ajuste o que precisar e confira o lote.`);
+    } catch (e) { erro.replaceChildren(h('div', { class: 'faixa perigo' }, e.message)); }
+  };
+  const planilha = h('details', { class: 'suave', style: 'margin-top:12px', ...(lotePlanilha ? { open: '' } : {}) },
+    h('summary', { style: 'cursor:pointer;font-weight:600' }, 'Trazer de uma planilha'),
+    h('ul', { style: 'margin:10px 0;padding-left:20px;display:grid;gap:4px;max-width:80ch' },
+      h('li', {}, 'Colunas: documento, nome, valor, descricao, competencia e codigo (código de tributação nacional, 6 dígitos).'),
+      h('li', {}, 'Para cliente que já tem nota sua, bastam documento e valor: o resto vem da última nota dele.'),
+      h('li', {}, 'Competência em branco vale a do lote. Também aceita 31/12/2026 ou 12/2026.')),
+    area,
+    h('div', { class: 'linha', style: 'margin-top:8px' }, h('button', { onclick: abrirCsv }, 'Abrir um arquivo .csv'), h('button', { class: 'elo', onclick: () => { area.value = exemploPlanilha(); area.focus(); } }, 'Preencher com um exemplo'),
+      h('span', { class: 'espaco' }), h('button', { onclick: somarPlanilha }, 'Acrescentar à lista')));
+
+  // Preencher várias linhas de uma vez: mesmo valor ou mesma descrição para as marcadas.
+  const todosValor = h('input', { placeholder: 'Valor', inputmode: 'decimal', style: 'width:120px', 'aria-label': 'Valor para as marcadas' });
+  const todosDescricao = h('input', { placeholder: 'Descrição', style: 'min-width:240px;flex:1', 'aria-label': 'Descrição para as marcadas' });
+  const competencia = h('input', { type: 'date', max: hoje, value: gradeCompetencia || hoje, style: 'width:auto', 'aria-label': 'Competência do lote', onchange: (ev) => { gradeCompetencia = ev.target.value; } });
+  const aplicar = () => {
+    for (const l of grade) { if (!l.marcada || l.invalida) continue; if (todosValor.value.trim()) l.valor = todosValor.value.trim(); if (todosDescricao.value.trim()) l.descricao = todosDescricao.value.trim(); }
+    telaGrade();
+  };
+
+  telaLote(
+    tituloLote('Várias notas de uma vez', 'Monte a lista, ajuste valor e descrição de cada linha e confira. Nada é enviado antes da conferência.'),
+    h('div', { class: 'linha', style: 'margin-bottom:10px' }, h('span', { class: 'rotulo-linha' }, 'Trazer'),
+      ...conjuntosDaGrade().map((g) => h('button', { title: g.dica, disabled: !g.quantidade, onclick: () => { const n = acrescentarNaGrade(g.linhas()); telaGrade(n ? '' : 'Esses clientes já estão na lista.'); } }, `${g.rotulo} (${g.quantidade})`)),
+      seletor, h('button', { onclick: () => { grade.push(linhaNova()); telaGrade(); } }, 'Tomador novo')),
+    grade.length
+      ? [h('div', { class: 'linha', style: 'margin:0 0 10px;padding:10px 12px;border:1px solid var(--linha);border-radius:10px' }, h('span', { class: 'rotulo-linha' }, 'Para todas as marcadas'), todosValor, todosDescricao, h('button', { onclick: aplicar }, 'Aplicar'),
+          h('span', { class: 'espaco' }), h('label', { class: 'linha', style: 'gap:8px;margin:0' }, h('span', { class: 'rotulo-linha' }, 'Competência do lote'), competencia)),
+        tabela([{ titulo: '' }, { titulo: 'Tomador' }, { titulo: 'Descrição' }, { titulo: 'Valor', classe: 'num' }, { titulo: `Em ${mes}` }, { titulo: '' }], linhas, 'A lista está vazia.')]
+      : h('div', { class: 'faixa', style: 'margin-bottom:4px' }, 'A lista está vazia. Traga clientes pelos botões acima, acrescente um tomador novo ou cole uma planilha.'),
+    planilha,
+    erro,
+    h('div', { class: 'linha', style: 'margin-top:16px;justify-content:space-between' },
+      h('div', { class: 'linha' }, h('button', { onclick: () => irPasso(1) }, 'Voltar'), grade.length ? h('button', { class: 'elo', onclick: () => { grade = []; lotePlanilha = ''; telaGrade(); } }, 'Limpar a lista') : null),
+      h('div', { class: 'linha', style: 'gap:16px' }, rodape, h('button', { class: 'primario', disabled: !grade.length, onclick: () => conferirGrade(erro) }, 'Conferir o lote'))));
+  somar();
+}
+
+async function conferirGrade(ondeErro) {
+  const marcadas = grade.filter((l) => l.marcada && !l.invalida);
+  if (!marcadas.length) { ondeErro.replaceChildren(h('div', { class: 'faixa alerta' }, 'Marque pelo menos uma linha.')); return; }
+  const itens = marcadas.map((l) => {
+    const novo = l.tipo === 'novo', valor = num(l.valor);
+    return { ...l.base,
+      tomador: { ...(l.base.tomador ?? {}), documento: soDigitos(l.documento), ...(novo && l.nome.trim() ? { nome: l.nome.trim() } : {}) },
+      ...(novo && soDigitos(l.cTribNac) ? { servico: { ...(l.base.servico ?? {}), cTribNac: soDigitos(l.cTribNac) } } : {}),
+      ...(l.descricao.trim() ? { descricao: l.descricao.trim() } : {}),
+      ...(Number.isFinite(valor) && valor > 0 ? { valor } : {}),
+      competencia: l.competencia ?? (gradeCompetencia || dados.estado.hoje) };
+  });
+  for (const l of grade) delete l.erro;
+  const ok = await conferirLote({ itens }, ondeErro, () => telaGrade());
+  if (ok) loteVisto.itens.forEach((i, k) => { if (i.erro && marcadas[k]) marcadas[k].erro = i.erro; });
+}
+
+async function conferirLote(entrada, ondeErro, voltar) {
+  try {
+    loteVisto = await motor('lotePrevia', { ambiente: amb(), ...entrada }, 'Conferindo o lote…', 600000);
+    desenharLoteConferencia(voltar ?? (() => irPasso(1)));
+    mostrar('emitir');
+    return true;
+  } catch (e) {
+    if (ondeErro) ondeErro.replaceChildren(h('div', { class: 'faixa perigo' }, e.message)); else await avisar('Lote', e.message);
+    return false;
+  }
+}
+
+/** Situação de uma linha. Na conferência "pronto" é pronta; durante o envio é fila. */
+function chipDoItem(i, enviando) {
+  const chip = (classe, texto) => h('span', { class: 'chip ' + classe, style: 'white-space:nowrap' }, texto);
+  switch (i.estado) {
+    case 'invalido': return chip('perigo', 'com erro');
+    case 'autorizada': return chip('ok', i.numeroNfse ? `autorizada · nº ${i.numeroNfse}` : 'autorizada');
+    case 'rejeitada': return chip('perigo', 'rejeitada');
+    case 'pendente': return chip('alerta', 'pendente');
+    case 'pulado': return chip('', 'pulada');
+    case 'verificar': return chip('alerta', 'conferir');
+    case 'enviando': return chip('alerta', 'enviando');
+    default: return enviando ? chip('', i.incluir ? 'na fila' : 'fora do lote') : i.duplicada ? chip('alerta', 'já tem nota no mês') : chip('ok', 'pronta');
+  }
+}
+function tabelaLote(l, marcador, enviando) {
+  const nota = (texto, classe) => h('small', { class: classe, style: 'display:block;margin-top:3px;white-space:normal;overflow-wrap:anywhere' }, texto);
+  return tabela([...(marcador ? [{ titulo: '' }] : []), { titulo: 'Nº' }, { titulo: 'Tomador' }, { titulo: 'Descrição' }, { titulo: 'Competência' }, { titulo: 'Valor', classe: 'num' }, { titulo: 'Situação' }],
+    l.itens.map((i) => [...(marcador ? [marcador(i)] : []), String(i.n),
+      h('div', {}, i.tomadorNome ? h('span', { style: 'font-weight:600' }, i.tomadorNome) : h('span', { class: 'suave' }, 'não identificado'), i.tomadorDocumento ? nota(i.tomadorDocumento, 'mono suave') : null, nota(i.origem, 'suave')),
+      i.descricao ?? '', i.competencia ? dataBr(i.competencia) : '', i.valor !== undefined ? brl(i.valor) : '',
+      h('div', {}, chipDoItem(i, enviando), i.erro ? nota(i.erro, '') : null, i.mensagem ? nota(i.mensagem, '') : null, (i.estado === 'pronto' ? i.avisos : []).map((a) => nota(a, 'suave')))]),
+    'O lote está vazio.');
+}
+
+function desenharLoteConferencia(voltar) {
+  const l = loteVisto, producao = l.ambiente === 'producao';
+  const marcadas = new Set(l.itens.filter((i) => i.incluir).map((i) => i.n));
+  const campo = producao ? h('input', { placeholder: 'Digite EMITIR para liberar o botão', style: 'max-width:300px', autocomplete: 'off', 'aria-label': 'Confirmação' }) : null;
+  const botao = h('button', { class: 'primario grande' });
+  const resumo = h('span', { style: 'font-weight:600' });
+  const selecionadas = () => l.itens.filter((i) => marcadas.has(i.n));
+  const total = () => Math.round(selecionadas().reduce((v, i) => v + i.valor * 100, 0)) / 100;
+  const redesenhar = () => {
+    const n = marcadas.size;
+    resumo.textContent = n ? `${n} nota(s) selecionada(s), no total de ${brl(total())}` : 'Nenhuma nota selecionada';
+    botao.textContent = n ? `Emitir ${n} nota(s), ${brl(total())}` : 'Emitir';
+    botao.disabled = !n || (producao && campo.value.trim() !== 'EMITIR');
+  };
+  if (campo) campo.addEventListener('input', redesenhar);
+  botao.addEventListener('click', async () => {
+    const sel = selecionadas(), repetidas = sel.filter((i) => i.duplicada);
+    if (repetidas.length) {
+      const ok = await dialogo('Notas repetidas no mês', h('p', { style: 'margin:0' }, `${repetidas.length} das notas selecionadas são para tomador que já tem nota neste mês. Emitir assim mesmo cria nota repetida.`), [{ texto: 'Voltar', valor: false }, { texto: 'Emitir mesmo assim', valor: true, classe: 'perigo' }]);
+      if (!ok) return;
+    }
+    for (const i of l.itens) i.incluir = marcadas.has(i.n);
+    await rodarLote({ loteId: l.loteId, itens: sel.map((i) => i.n), permitirDuplicadas: repetidas.map((i) => i.n), quantidade: sel.length, total: total() });
+  });
+  const marcador = (i) => h('input', { type: 'checkbox', checked: marcadas.has(i.n), disabled: i.estado !== 'pronto', 'aria-label': `Incluir a linha ${i.n}`, style: 'width:auto',
+    onchange: (ev) => { ev.target.checked ? marcadas.add(i.n) : marcadas.delete(i.n); redesenhar(); } });
+  const t = l.totais;
+  telaLote(
+    tituloLote('Confira o lote antes de enviar', 'Até aqui nada foi para a Receita. Desmarque o que não deve sair. As notas são enviadas uma a uma, na ordem da lista.'),
+    h('div', { class: 'faixa ' + (producao ? 'perigo' : 'ok'), style: 'font-weight:600;margin-bottom:12px' }, producao ? 'Ambiente: Produção. Estas notas são reais.' : `Ambiente: ${l.ambienteNome}.`),
+    t.comErro ? h('div', { class: 'faixa perigo', style: 'margin-bottom:8px' }, `${t.comErro} linha(s) com erro não entram no lote. Volte para corrigir, ou siga sem elas.`) : null,
+    t.duplicadas ? h('div', { class: 'faixa alerta', style: 'margin-bottom:8px' }, `${t.duplicadas} linha(s) são para tomador que já tem nota neste mês e vieram desmarcadas.`) : null,
+    tabelaLote(l, marcador, false),
+    campo ? h('div', { style: 'margin-top:14px' }, campo) : null,
+    h('div', { class: 'linha', style: 'margin-top:16px;justify-content:space-between' },
+      h('button', { onclick: voltar }, 'Voltar e corrigir'),
+      h('div', { class: 'linha', style: 'gap:16px' }, resumo, botao)));
+  redesenhar();
+}
+
+function desenharLoteAndamento(l) {
+  const t = l.totais, feitas = t.autorizadas + t.rejeitadas + t.pendentes + t.puladas;
+  const parar = h('button', { onclick: () => { loteParar = true; parar.disabled = true; parar.textContent = 'Parando depois desta nota…'; } }, 'Parar depois desta nota');
+  telaLote(
+    tituloLote('Enviando o lote', 'Uma nota por vez. Mantenha o app aberto até o fim.'),
+    h('div', { class: 'faixa alerta linha', style: 'margin-bottom:12px;justify-content:space-between' }, h('span', { style: 'font-weight:600' }, `Enviando a nota ${Math.min(feitas + 1, t.selecionadas)} de ${t.selecionadas}…`), parar),
+    tabelaLote(l, null, true));
+}
+
+async function rodarLote(primeira) {
+  loteParar = false;
+  let l = loteVisto, pedido = primeira ?? { loteId: l.loteId }, erro = '';
+  if (primeira) l = { ...l, totais: { ...l.totais, selecionadas: primeira.quantidade, restantes: primeira.quantidade } };
+  try {
+    do {
+      desenharLoteAndamento(l);
+      l = loteVisto = await motor('loteEmitir', { ...pedido, max: 1 }, 'Enviando o lote…', 300000);
+      pedido = { loteId: l.loteId };
+    } while (l.situacao === 'emitindo' && l.totais.restantes > 0 && !loteParar);
+  } catch (e) { erro = e.message; }
+  if (loteVisto.situacao === 'concluido') { grade = []; lotePlanilha = ''; }
+  await atualizar().catch(() => undefined);
+  desenharLoteFim(loteVisto, erro);
+}
+
+function desenharLoteFim(l, erro = '') {
+  const t = l.totais, concluido = l.situacao === 'concluido';
+  const descartar = async () => {
+    const ok = await dialogo('Descartar o que falta', h('p', { style: 'margin:0' }, `As ${t.restantes} nota(s) que faltam não serão enviadas. As já emitidas continuam valendo.`), [{ texto: 'Voltar', valor: false }, { texto: 'Descartar', valor: true, classe: 'perigo' }]);
+    if (!ok) return;
+    await acao(() => motor('loteDescartar', { loteId: l.loteId }, 'Descartando…'), 'Lote');
+    loteVisto = null; grade = []; irPasso(1);
+  };
+  telaLote(
+    tituloLote(concluido ? 'Lote concluído' : 'Lote parado', concluido ? 'Todas as notas selecionadas foram processadas.' : `Faltam ${t.restantes} nota(s). As já enviadas não são repetidas quando você continuar.`),
+    erro ? h('div', { class: 'faixa perigo', style: 'margin-bottom:8px' }, erro) : null,
+    !concluido && !erro ? h('div', { class: 'faixa alerta', style: 'margin-bottom:8px' }, l.mensagem ?? 'Você parou o lote.') : null,
+    h('div', { class: 'faixa ok', style: 'margin-bottom:8px;font-weight:600' }, `${t.autorizadas} nota(s) autorizada(s), no total de ${brl(t.valorAutorizado)}.`),
+    t.rejeitadas ? h('div', { class: 'faixa perigo', style: 'margin-bottom:8px' }, `${t.rejeitadas} rejeitada(s): o motivo está na linha.`) : null,
+    t.pendentes ? h('div', { class: 'faixa alerta', style: 'margin-bottom:8px' }, `${t.pendentes} pendente(s): ficaram guardadas para reenvio. Não emita de novo; confira em "Notas e clientes".`) : null,
+    t.aVerificar ? h('div', { class: 'faixa alerta', style: 'margin-bottom:8px' }, `${t.aVerificar} a conferir: o envio foi interrompido no meio. Veja em "Notas e clientes" se a nota saiu.`) : null,
+    t.puladas ? h('div', { class: 'faixa alerta', style: 'margin-bottom:8px' }, `${t.puladas} pulada(s) porque já existia nota para o tomador no mês.`) : null,
+    tabelaLote(l, null, true),
+    h('div', { class: 'linha', style: 'margin-top:16px;justify-content:space-between' },
+      concluido ? h('button', { onclick: () => { loteVisto = null; grade = []; abrirGrade(); } }, 'Montar outro lote') : h('button', { class: 'perigo', onclick: descartar }, 'Descartar o que falta'),
+      h('div', { class: 'linha' }, h('button', { 'data-vista': 'notas' }, 'Ver em Notas e clientes'), concluido ? null : h('button', { class: 'primario', onclick: () => rodarLote() }, 'Continuar o lote'))));
+}
+
 // ─── Ações sobre notas ───────────────────────────────────────────────────────
 function copiarNota(n) {
   if (!n.tomador) return avisar('Cópia', 'Esta nota não tem tomador identificado. Comece em branco.');
@@ -1162,8 +1564,8 @@ const lerReceita = () => acao(async () => {
 }, 'Leitura do histórico');
 
 /** Seletor de arquivo: navega pelas pastas do computador e devolve o caminho escolhido (ou null). */
-async function escolherArquivo({ titulo, extensoes, inicio }) {
-  if (modoDemo) throw new Error('Na demonstração não há acesso aos seus arquivos. No app instalado, este botão abre um seletor para escolher o certificado.');
+async function escolherArquivo({ titulo, extensoes, inicio, rotulo = 'cert', semBusca = false }) {
+  if (modoDemo) throw new Error('Na demonstração não há acesso aos seus arquivos. No app instalado, este botão abre um seletor para escolher o arquivo.');
   const dlg = $('dlgArq'), home = junta(await desktop.os.homedir());
   const ehAlvo = (n) => extensoes.some((e) => n.toLowerCase().endsWith(e));
   const porNome = (a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true });
@@ -1184,7 +1586,7 @@ async function escolherArquivo({ titulo, extensoes, inicio }) {
         const arquivos = itens.filter((i) => i.isFile && ehAlvo(i.name)).sort(porNome);
         const pastas = itens.filter((i) => i.isDirectory).sort(porNome);
         lista.replaceChildren(acima,
-          ...arquivos.map((a) => linha('cert', a.name, () => fechar(junta(atual, a.name)), true)),
+          ...arquivos.map((a) => linha(rotulo, a.name, () => fechar(junta(atual, a.name)), true)),
           ...pastas.map((d) => linha('pasta', d.name, () => abrir(junta(atual, d.name)))),
           ...(!arquivos.length && !pastas.length ? [h('div', { class: 'suave', style: 'padding:8px 10px' }, 'Nada para mostrar nesta pasta.')] : []));
       } catch (e) {
@@ -1221,7 +1623,7 @@ async function escolherArquivo({ titulo, extensoes, inicio }) {
     campo.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); abrir(campo.value.trim()); } });
     $('dlgArqCorpo').replaceChildren(
       h('h3', {}, titulo),
-      h('div', { class: 'linha', style: 'margin-bottom:8px' }, atalho('Início', home), atalho('Documentos', junta(home, 'Documents')), atalho('Downloads', junta(home, 'Downloads')), atalho('Área de trabalho', junta(home, 'Desktop')), h('span', { class: 'espaco' }), buscar),
+      h('div', { class: 'linha', style: 'margin-bottom:8px' }, atalho('Início', home), atalho('Documentos', junta(home, 'Documents')), atalho('Downloads', junta(home, 'Downloads')), atalho('Área de trabalho', junta(home, 'Desktop')), h('span', { class: 'espaco' }), semBusca ? null : buscar),
       h('div', { class: 'linha', style: 'flex-wrap:nowrap' }, campo, h('button', { type: 'button', onclick: () => abrir(campo.value.trim()) }, 'Ir')),
       lista, achados,
       h('div', { class: 'linha', style: 'margin-top:14px;justify-content:flex-end' }, h('span', { class: 'suave' }, `Mostrando pastas e arquivos ${extensoes.join(', ')}.`), h('span', { class: 'espaco' }), h('button', { type: 'button', onclick: () => fechar(null) }, 'Cancelar')));
@@ -1232,9 +1634,12 @@ async function escolherArquivo({ titulo, extensoes, inicio }) {
 }
 
 // ─── Eventos ─────────────────────────────────────────────────────────────────
-$('ambiente').addEventListener('change', () => { guardar('nfse.ambiente', $('ambiente').value); previaAtual = null; irPasso(passo > 2 ? 2 : passo); atualizar().catch((e) => avisar('Leitura', e.message)); });
+$('ambiente').addEventListener('change', () => { guardar('nfse.ambiente', $('ambiente').value); previaAtual = null; grade = []; irPasso(passo > 2 ? 2 : passo); atualizar().catch((e) => avisar('Leitura', e.message)); });
 window.addEventListener('hashchange', () => { if (!$('telaApp').hidden) mostrar(location.hash.slice(1)); });
 $('notaEmBranco').addEventListener('click', emBranco);
+$('loteMensais').addEventListener('click', () => conferirLote({ mensais: true }, null, () => irPasso(1)));
+$('loteMontar').addEventListener('click', () => abrirGrade());
+$('loteInicio').addEventListener('click', () => abrirGrade());
 $('notaEmBrancoInicio').addEventListener('click', emBranco);
 $('voltar1').addEventListener('click', () => irPasso(1));
 $('alternarTomador').addEventListener('click', () => abrirCamposTomador($('camposTomador').hidden));

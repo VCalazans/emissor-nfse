@@ -16,10 +16,10 @@ Versão fixada nesta skill:
 | Item | Valor |
 | --- | --- |
 | Repositório | https://github.com/VCalazans/emissor-nfse |
-| Versão | v0.5.4 |
+| Versão | v0.6.1 |
 | Arquivo do app | `dist/emissor-nfse.html` |
-| SHA-256 do arquivo | `ada134f95eb1e91a3528833bdcd49bab532af7c5bef759a281f5fc7710127041` |
-| Endereço direto | https://raw.githubusercontent.com/VCalazans/emissor-nfse/v0.5.4/dist/emissor-nfse.html |
+| SHA-256 do arquivo | `c2ef7f6dcf882233657e348d5e38936d545a156c2bf22eef34997eaae5796c2c` |
+| Endereço direto | https://raw.githubusercontent.com/VCalazans/emissor-nfse/v0.6.1/dist/emissor-nfse.html |
 
 Não é um produto oficial da Receita Federal nem da Anthropic. Os termos estão em `TERMOS.md`, no repositório.
 
@@ -97,7 +97,7 @@ O app abre no ambiente Simulado, que não fala com a Receita.
 
 A tela de Ajustes mostra um trecho de configuração pronto. O usuário copia esse trecho para a configuração de servidores MCP do Claude desktop, dentro de `mcpServers`, e reinicia o Claude. Você não edita esse arquivo por ele.
 
-Depois disso ficam disponíveis as ferramentas `nfse_status`, `nfse_rotina`, `nfse_ler_receita`, `nfse_clientes`, `nfse_notas`, `nfse_previa`, `nfse_emitir`, `nfse_cancelar`, `nfse_arquivo` e `nfse_salvar_modelo`.
+Depois disso ficam disponíveis as ferramentas `nfse_status`, `nfse_rotina`, `nfse_ler_receita`, `nfse_clientes`, `nfse_notas`, `nfse_previa`, `nfse_emitir`, `nfse_lote_previa`, `nfse_lote_emitir`, `nfse_lote_ver`, `nfse_cancelar`, `nfse_arquivo` e `nfse_salvar_modelo`.
 
 ## Operar pela conversa
 
@@ -109,6 +109,7 @@ Quando as ferramentas `nfse_*` estiverem disponíveis:
 4. Só depois da confirmação dele na conversa, chame `nfse_emitir` com o identificador da prévia.
 5. Não invente dados fiscais. Se faltar código de serviço, endereço ou valor, pergunte.
 6. Se o histórico estiver vazio ou antigo, ofereça `nfse_ler_receita`.
+7. Para várias notas de uma vez, use `nfse_lote_previa` (as mensais do mês, uma lista ou o texto de uma planilha). Mostre a tabela inteira, as linhas com erro, a quantidade e o total. Só chame `nfse_lote_emitir` depois de o usuário confirmar a quantidade e o total na conversa, e repasse exatamente esses números. Linha duplicada só entra se ele pedir. Se o lote parar, mostre o motivo e retome o mesmo lote; não monte outro com as mesmas notas.
 
 ## Só a conversa (MCP), sem o app
 
@@ -129,6 +130,7 @@ Para quem não pode instalar o app, mas tem Node.js 22.19 ou mais novo e termina
 | "A Receita não respondeu depois de 8 tentativas" | O servidor de leitura está lento. Nada foi alterado e o que já foi lido ficou guardado. Tentar de novo em alguns minutos. |
 | "A leitura já está em dia" | A Receita pede uma hora de espera entre consultas sem novidade. O aviso mostra o horário. |
 | Rejeição com código da Receita | Mostre os códigos e as descrições exatamente como vieram. Não tente contornar reemitindo. |
+| O lote parou no meio | Leia o motivo mostrado. As notas já enviadas não se repetem: depois de resolver, continue o mesmo lote pelo app ("Continuar o lote") ou com `nfse_lote_emitir`. |
 | Nota ficou pendente | Use "Conferir" no app (ou `nfse_status`): ele pergunta à Receita se a nota existe. Nunca reemita antes de conferir. |
 | Certificado de CNPJ diferente da empresa | A Receita só aceita certificado com a mesma raiz de CNPJ (8 primeiros dígitos) do emitente. |
 

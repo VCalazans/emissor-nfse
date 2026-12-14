@@ -12,6 +12,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { arquivoDaNota, buscarNotas, resolverNota, resolverPedido } from './conversa.ts';
 import { aprendizado, sincronizar } from './historico.ts';
+import { consultarLote, emitirLote, previaLote } from './lote.ts';
 import * as nfse from './nfse.ts';
 import { rotina } from './rotina.ts';
 import { ErroApp } from './nfse.ts';
@@ -29,7 +30,8 @@ Regras de uso:
 4. Não invente dados fiscais (código de serviço, NBS, regime, % de tributos). Use os das notas anteriores do cliente (nfse_clientes, nfse_notas) ou pergunte.
 5. Se a prévia avisar que já existe nota para o tomador no mês, mostre o aviso e só siga com permitirDuplicada se o usuário pedir.
 6. Se faltar histórico ou ele estiver antigo, ofereça nfse_ler_receita (só consulta).
-7. Nunca peça a senha do certificado na conversa: ela é configurada no app "Emissor NFS-e local".`;
+7. Várias notas de uma vez: use nfse_lote_previa (as mensais do mês, uma lista de notas ou o texto de uma planilha). Mostre ao usuário a tabela com todas as linhas, os avisos, as linhas com erro, a quantidade e o total. SÓ chame nfse_lote_emitir depois de ele confirmar a quantidade e o total nesta conversa, e repasse exatamente esses dois números. Linha duplicada só entra se ele pedir. Se o lote parar no meio, mostre o motivo e não monte outro lote com as mesmas notas: retome o mesmo com nfse_lote_emitir.
+8. Nunca peça a senha do certificado na conversa: ela é configurada no app "Emissor NFS-e local".`;
 
 const servidor = new McpServer({ name: 'nfse-local', version: VERSAO_MOTOR }, { instructions: INSTRUCOES });
 
@@ -208,6 +210,108 @@ servidor.registerTool(
               : 'A Receita rejeitou ou o envio falhou antes de sair. Leia a mensagem, corrija e faça nova prévia.',
       };
     }),
+);
+
+const resumoLote = (l: Awaited<ReturnType<typeof previaLote>>) => ({
+  loteId: l.loteId,
+  ambiente: l.ambienteNome,
+  notasReais: l.notaReal,
+  situacao: l.situacao,
+  ...(l.mensagem ? { motivoDaParada: l.mensagem } : {}),
+  totais: l.totais,
+  linhas: l.itens.map((i) => ({
+    linha: i.n,
+    origem: i.origem,
+    tomador: i.tomadorNome ? `${i.tomadorNome} (${i.tomadorDocumento})` : null,
+    descricao: i.descricao ?? null,
+    competencia: i.competencia ?? null,
+    valor: i.valor ?? null,
+    situacao: i.estado,
+    selecionada: i.incluir,
+    jaExisteNotaNoMes: i.duplicada,
+    ...(i.avisos.length ? { avisos: i.avisos } : {}),
+    ...(i.erro ? { erro: i.erro } : {}),
+    ...(i.numeroNfse ? { numeroNfse: i.numeroNfse } : {}),
+    ...(i.mensagem ? { mensagem: i.mensagem } : {}),
+  })),
+});
+
+servidor.registerTool(
+  'nfse_lote_previa',
+  {
+    title: 'Montar a prévia de um lote de notas',
+    description:
+      'Monta e valida várias notas SEM enviar. Informe UMA origem: mensais (todas as notas mensais que faltam no mês), itens (lista de notas, cada uma com base opcional como em nfse_previa) ou planilha (texto com cabeçalho; colunas: documento, nome, valor, descricao, competencia, codigo). Cliente já conhecido só precisa de documento e valor. Devolve o loteId, cada linha com avisos ou erro, a quantidade e o total selecionados. Mostre tudo ao usuário antes de emitir.',
+    inputSchema: {
+      ambiente: AMBIENTE,
+      mensais: z.boolean().optional().describe('true = todas as notas mensais pendentes no mês'),
+      itens: z
+        .array(z.object({ ...BASE_PEDIDO, competencia: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }))
+        .max(200)
+        .optional()
+        .describe('Lista de notas'),
+      planilha: z.string().optional().describe('Texto da planilha: primeira linha com os nomes das colunas, separadas por tabulação, ponto e vírgula ou vírgula'),
+      competencia: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('AAAA-MM-DD para as mensais e para as linhas sem competência; padrão: hoje'),
+    },
+    annotations: { readOnlyHint: true },
+  },
+  ({ ambiente, mensais, itens, planilha, competencia }) =>
+    responder(async () =>
+      resumoLote(
+        await previaLote(ambiente, {
+          ...(mensais ? { mensais: true } : {}),
+          ...(planilha !== undefined ? { planilha } : {}),
+          ...(itens ? { itens } : {}),
+          ...(competencia ? { competencia } : {}),
+        }),
+      ),
+    ),
+);
+
+servidor.registerTool(
+  'nfse_lote_emitir',
+  {
+    title: 'Emitir as notas de um lote',
+    description:
+      'ENVIA à Receita, uma a uma, as notas selecionadas de um lote feito por nfse_lote_previa. Em produção as notas são reais. Chame somente depois de o usuário ver a prévia do lote e confirmar a quantidade e o total nesta conversa: quantidade e total precisam bater com a seleção. Para retomar um lote interrompido, chame de novo com o mesmo loteId; as notas já enviadas não são repetidas.',
+    inputSchema: {
+      loteId: z.string().describe('O loteId devolvido por nfse_lote_previa'),
+      quantidade: z.number().int().positive().optional().describe('Quantas notas o usuário confirmou. Obrigatório para começar; dispensado ao retomar'),
+      total: z.number().positive().optional().describe('Valor total, em reais, que o usuário confirmou. Obrigatório para começar; dispensado ao retomar'),
+      linhas: z.array(z.number().int().positive()).optional().describe('Linhas a emitir; padrão: todas as válidas que não são duplicadas'),
+      permitirDuplicadas: z.array(z.number().int().positive()).optional().describe('Linhas duplicadas que o usuário pediu para emitir mesmo assim'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+  },
+  ({ loteId, quantidade, total, linhas, permitirDuplicadas }) =>
+    responder(async () => {
+      const l = resumoLote(
+        await emitirLote(loteId, {
+          ...(linhas ? { itens: linhas } : {}),
+          ...(permitirDuplicadas ? { permitirDuplicadas } : {}),
+          ...(quantidade !== undefined ? { quantidade } : {}),
+          ...(total !== undefined ? { total } : {}),
+        }),
+      );
+      return {
+        ...l,
+        orientacao:
+          l.situacao === 'concluido'
+            ? 'Lote concluído. Mostre ao usuário quantas foram autorizadas, o valor, e cada linha rejeitada ou pulada com o motivo.'
+            : 'O lote parou antes do fim. Mostre o motivo e o que já saiu. NÃO monte outro lote com as mesmas notas: depois de o usuário resolver, retome com este mesmo loteId.',
+      };
+    }),
+);
+
+servidor.registerTool(
+  'nfse_lote_ver',
+  {
+    title: 'Ver a situação de um lote',
+    description: 'Mostra as linhas e os totais de um lote, sem enviar nada. Útil depois de uma parada.',
+    inputSchema: { loteId: z.string() },
+    annotations: { readOnlyHint: true },
+  },
+  ({ loteId }) => responder(() => resumoLote(consultarLote(loteId))),
 );
 
 servidor.registerTool(

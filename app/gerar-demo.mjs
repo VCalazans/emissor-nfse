@@ -20,9 +20,11 @@ const EMPRESA = {
 const end = (n) => ({ codMunicipio: '4202404', cep: '89010000', logradouro: 'Rua de Exemplo', numero: String(n), bairro: 'Centro' });
 const ALFA = { tipo: 'CNPJ', documento: '11222333000181', nome: 'CLIENTE EXEMPLO ALFA LTDA', email: 'financeiro@alfa.exemplo', endereco: end(100) };
 const BETA = { tipo: 'CNPJ', documento: '11444777000161', nome: 'CLIENTE EXEMPLO BETA S.A.', endereco: end(200) };
+const DELTA = { tipo: 'CNPJ', documento: '99999999000191', nome: 'CLIENTE EXEMPLO DELTA ME', endereco: end(300) };
 const GAMA = { tipo: 'CPF', documento: '12345678909', nome: 'FULANO DE TAL (EXEMPLO)' };
 const SUPORTE = { cTribNac: '010101', cNBS: '115021000', descricao: 'Suporte e manutenção de sistemas' };
 const HORAS = { cTribNac: '010101', cNBS: '115021000', descricao: 'Desenvolvimento de sistemas - horas do mês' };
+const HOSPEDAGEM = { cTribNac: '010601', descricao: 'Hospedagem e monitoramento de site' };
 const CONSULTA = { cTribNac: '170101', descricao: 'Consultoria avulsa' };
 
 let nsu = 0, numero = 0;
@@ -41,11 +43,13 @@ for (let n = 6; n >= 0; n--) {
   const mes = mesAtras(n);
   if (n > 0) nota(mes, 5, ALFA, SUPORTE, 2400); // a do mês atual fica como pendência
   nota(mes, n === 0 ? 3 : 10, BETA, HORAS, valoresBeta[6 - n]);
+  if (n > 0 && n <= 4) nota(mes, 8, DELTA, HOSPEDAGEM, 890); // também fica pendente no mês atual
   if (n === 3) nota(mes, 18, GAMA, CONSULTA, 1500);
   if (n === 2) nota(mes, 20, GAMA, CONSULTA, 900, true);
 }
 gravar('empresa.json', EMPRESA);
-gravar('modelos.json', [{ id: 'alfa-mensal', nome: 'CLIENTE EXEMPLO ALFA LTDA · mensal', tomador: ALFA, servico: { ...SUPORTE, descricao: 'Suporte e manutenção de sistemas' }, valor: 2400, recorrencia: 'mensal' }]);
+gravar('modelos.json', [{ id: 'alfa-mensal', nome: 'CLIENTE EXEMPLO ALFA LTDA · mensal', tomador: ALFA, servico: { ...SUPORTE, descricao: 'Suporte e manutenção de sistemas' }, valor: 2400, recorrencia: 'mensal' },
+  { id: 'delta-mensal', nome: 'CLIENTE EXEMPLO DELTA ME · mensal', tomador: DELTA, servico: HOSPEDAGEM, valor: 890, recorrencia: 'mensal' }]);
 notas.sort((a, b) => b.emitidaEm.localeCompare(a.emitidaEm)); // o motor guarda da mais nova para a mais antiga
 gravar('historico.json', { ultimoNsu: nsu, sincronizadoEm: new Date().toISOString(), recebidas: 12, chavesCanceladas: notas.filter((x) => x.cancelada).map((x) => x.chave), notas });
 
